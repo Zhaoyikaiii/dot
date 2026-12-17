@@ -174,6 +174,21 @@ apps:
         manager: cmd
         command: 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y'
 
+  - name: docker
+    group: toolchains
+    description: Docker Desktop (Windows/macOS) or Docker Engine (Linux)
+    check_cmd: docker
+    check_paths:
+      windows: ["C:/Program Files/Docker/Docker/Docker Desktop.exe"]
+      darwin: ["/Applications/Docker.app", "/Applications/OrbStack.app"]
+      linux: ["/usr/bin/docker"]
+    install:
+      windows: { manager: winget, package: Docker.DockerDesktop }
+      darwin: { manager: brew-cask, package: docker-desktop }
+      linux:
+        manager: cmd
+        command: 'curl -fsSL https://get.docker.com | sh'
+
   # --- Language Servers (LSP) ---
   - name: gopls
     group: lsp

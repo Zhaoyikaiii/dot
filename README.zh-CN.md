@@ -42,7 +42,7 @@ Windows 脚本会将安装目录加入用户和当前进程的 PATH。Unix 脚�
 [apps.yaml](manifests/apps.yaml) 按依赖顺序划分了 7 个软件组，覆盖开箱即用的多语言开发环境：
 
 - `core`：`git`、`gh`、`just`、`ripgrep`、`fd`、`fzf`、`starship`、`git-cliff`、`prek`
-- `toolchains`：`go`、`node`、`pnpm`、`python`、`uv`、`rustup`
+- `toolchains`：`go`、`node`、`pnpm`、`python`、`uv`、`rustup`、`docker`
 - `lsp`：`gopls`、`rust-analyzer`、`basedpyright`、`typescript-language-server`
 - `linters`：`golangci-lint`、`ruff`、`clippy`、`rustfmt`、`biome`、`eslint`
 - `fonts`：`jetbrains-mono-nerd-font`（Windows 走用户级字体目录与注册表免管理员权限，macOS 走 Homebrew Cask，Linux 写入 `~/.local/share/fonts` 并刷新 `fc-cache`）
