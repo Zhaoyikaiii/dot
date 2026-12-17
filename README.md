@@ -6,7 +6,12 @@
 
 ## Set up a machine
 
-Configure your GitHub SSH key on the machine first. The bootstrap scripts automatically install missing `git`, `just`, and `go` prerequisites via WinGet (Windows), Homebrew (macOS), or `apt`/`pacman`/`dnf` (Linux), clone `dot` over SSH (falling back to `gh` / HTTPS), and interactively prompt for your private `dots.values` SSH repository URL (e.g. `git@github.com:Zhaoyikaiii/dots.values.git`, or press Enter to skip). You can also pre-set `DOT_VALUES_REPO` for non-interactive runs.
+Run one command on a fresh Windows, macOS, or Linux machine. The bootstrap script automatically:
+
+1. Installs missing `git`, `just`, and `go` prerequisites via WinGet (Windows), Homebrew (macOS), or `apt`/`pacman`/`dnf` (Linux).
+2. Prompts for your private `dots.values` repository URL (defaults to `git@github.com:Zhaoyikaiii/dots.values.git` — press Enter to accept, or type `skip`). Set `DOT_VALUES_REPO` to override non-interactively.
+3. Verifies GitHub SSH authentication (`ssh -T git@github.com`). On a new machine without a key, it generates `~/.ssh/id_ed25519`, copies the public key to your clipboard, and waits while you paste it at `https://github.com/settings/ssh/new`.
+4. Clones `dot`, compiles and installs `dots`, and runs `dots bootstrap` end-to-end.
 
 **Windows · PowerShell**
 

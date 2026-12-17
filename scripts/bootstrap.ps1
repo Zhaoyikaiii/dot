@@ -40,13 +40,64 @@
         }
     }
 
+    function Test-GitHubSSH {
+        if (-not (Get-Command ssh -CommandType Application -ErrorAction SilentlyContinue)) {
+            return $false
+        }
+        $out = (& ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 git@github.com 2>&1) -join "`n"
+        return $out -match 'successfully authenticated'
+    }
+
+    function Ensure-GitHubSSH {
+        if (Test-GitHubSSH) {
+            Write-Host 'GitHub SSH authentication verified.'
+            return $true
+        }
+        if ($env:DOT_NONINTERACTIVE -eq '1' -or -not (Get-Command ssh-keygen -CommandType Application -ErrorAction SilentlyContinue)) {
+            return $false
+        }
+
+        $sshDir = Join-Path $HOME '.ssh'
+        $keyPath = Join-Path $sshDir 'id_ed25519'
+        $pubPath = "$keyPath.pub"
+        New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+        if (-not (Test-Path -LiteralPath $pubPath)) {
+            Write-Host "Generating new SSH key at $keyPath..."
+            & ssh-keygen -t ed25519 -f $keyPath -N '""' -C "$env:USERNAME@$env:COMPUTERNAME"
+            if ($LASTEXITCODE -ne 0) { return $false }
+        }
+
+        $pubKey = (Get-Content -Raw -LiteralPath $pubPath).Trim()
+        try { Set-Clipboard -Value $pubKey } catch {}
+
+        Write-Host ''
+        Write-Host '=== GitHub SSH Key Setup ==='
+        Write-Host 'Your public key (copied to clipboard if supported):'
+        Write-Host $pubKey
+        Write-Host ''
+        Write-Host 'Add it at: https://github.com/settings/ssh/new'
+
+        while ($true) {
+            try {
+                $reply = (Read-Host "Press Enter after adding the key to GitHub (or type 'skip' to continue without SSH)").Trim()
+            } catch {
+                return $false
+            }
+            if ($reply -match '^(skip|s|none)$') { return $false }
+            if (Test-GitHubSSH) {
+                Write-Host 'GitHub SSH authentication verified.'
+                return $true
+            }
+            Write-Warning 'GitHub SSH check failed. Verify the key was added, then press Enter to retry or type skip.'
+        }
+    }
+
     function Clone-DotRepo {
         param([string]$SlugOrUrl, [string]$Dest)
         if ($SlugOrUrl -match '^(git@|ssh://|https?://)') {
             git clone $SlugOrUrl $Dest
             return
         }
-        # Prefer SSH first when GitHub SSH keys are already configured, then fall back to gh / HTTPS.
         git clone "git@github.com:$SlugOrUrl.git" $Dest
         if ($LASTEXITCODE -eq 0) { return }
         if (Test-Path -LiteralPath $Dest) { Remove-Item -Recurse -Force -LiteralPath $Dest -ErrorAction SilentlyContinue }
@@ -64,6 +115,7 @@
     Ensure-Prereq -Command 'go' -WingetId 'GoLang.Go'
 
     $Repo = if ($env:DOT_REPO) { $env:DOT_REPO } else { 'Zhaoyikaiii/dot' }
+    $DefaultValuesRepo = 'git@github.com:Zhaoyikaiii/dots.values.git'
     $DotDir = if ($env:DOT_DIR) {
         $env:DOT_DIR
     } elseif (Test-Path -LiteralPath 'D:\' -PathType Container) {
@@ -74,12 +126,29 @@
     $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\dots'
 
     $ValuesRepo = $env:DOT_VALUES_REPO
-    if (-not $ValuesRepo -and $env:DOT_SKIP_BOOTSTRAP -ne '1' -and $env:DOT_NONINTERACTIVE -ne '1') {
-        try {
-            $ValuesRepo = (Read-Host 'Private dots.values Git URL (SSH, e.g. git@github.com:Zhaoyikaiii/dots.values.git; press Enter to skip)').Trim()
-        } catch {
-            $ValuesRepo = ''
+    if ($ValuesRepo -match '^(skip|none)$') {
+        $ValuesRepo = ''
+    } elseif (-not $ValuesRepo -and $env:DOT_SKIP_BOOTSTRAP -ne '1') {
+        if ($env:DOT_NONINTERACTIVE -eq '1') {
+            $ValuesRepo = $DefaultValuesRepo
+        } else {
+            try {
+                $inputVal = (Read-Host "Private dots.values Git URL [$DefaultValuesRepo] (Enter for default, 'skip' to skip)").Trim()
+                if (-not $inputVal) {
+                    $ValuesRepo = $DefaultValuesRepo
+                } elseif ($inputVal -match '^(skip|none)$') {
+                    $ValuesRepo = ''
+                } else {
+                    $ValuesRepo = $inputVal
+                }
+            } catch {
+                $ValuesRepo = $DefaultValuesRepo
+            }
         }
+    }
+
+    if ($ValuesRepo -or $Repo -notmatch '^https?://') {
+        [void](Ensure-GitHubSSH)
     }
 
     if (Test-Path -LiteralPath (Join-Path $DotDir '.git')) {

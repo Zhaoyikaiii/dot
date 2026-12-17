@@ -6,7 +6,12 @@
 
 ## 初始化新机器
 
-请先在本机配置好 GitHub SSH 公钥。一键安装脚本会自动补齐缺失的基础依赖（`git`、`just`、`go`），优先通过 SSH 克隆 `dot`（SSH 不可用时回退到 `gh` / HTTPS），并在终端交互式提示输入你的私有 `dots.values` 仓库地址（例如 `git@github.com:Zhaoyikaiii/dots.values.git`，直接回车跳过）。非交互环境也可提前通过 `DOT_VALUES_REPO` 指定。
+在全新的 Windows / macOS / Linux 机器上只需执行一条命令，引导脚本会自动完成：
+
+1. 自动补齐缺失的 `git`、`just`、`go`（Windows 用 WinGet，macOS 用 Homebrew，Linux 用 `apt`/`pacman`/`dnf` + `just` 官方脚本）。
+2. 提示确认私有 `dots.values` 仓库地址（默认 `git@github.com:Zhaoyikaiii/dots.values.git`，直接按回车采用，输入 `skip` 可跳过；非交互环境可设 `DOT_VALUES_REPO`）。
+3. 自动检测 GitHub SSH 认证（`ssh -T git@github.com`）；如果新机器还没有密钥，会自动生成 `~/.ssh/id_ed25519`、复制公钥到剪贴板，并在终端等你粘到 `https://github.com/settings/ssh/new` 后按回车继续。
+4. 克隆 `dot`、编译安装 `dots`，并执行完整 `dots bootstrap`。
 
 **Windows · PowerShell**
 

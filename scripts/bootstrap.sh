@@ -63,6 +63,69 @@ ensure_just() {
     install_pkg just just just just just
 }
 
+test_github_ssh() {
+    command -v ssh >/dev/null 2>&1 || return 1
+    out=$(ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 git@github.com 2>&1 || true)
+    case "$out" in
+        *"successfully authenticated"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+copy_clipboard() {
+    if command -v pbcopy >/dev/null 2>&1; then
+        pbcopy < "$1" && return 0
+    elif command -v wl-copy >/dev/null 2>&1; then
+        wl-copy < "$1" && return 0
+    elif command -v xclip >/dev/null 2>&1; then
+        xclip -selection clipboard < "$1" && return 0
+    fi
+    return 1
+}
+
+ensure_github_ssh() {
+    if test_github_ssh; then
+        printf 'GitHub SSH authentication verified.\n'
+        return 0
+    fi
+    if [ "${DOT_NONINTERACTIVE:-}" = 1 ] || [ ! -r /dev/tty ] || ! command -v ssh-keygen >/dev/null 2>&1; then
+        return 1
+    fi
+
+    ssh_dir="$HOME/.ssh"
+    key_path="$ssh_dir/id_ed25519"
+    pub_path="${key_path}.pub"
+    mkdir -p "$ssh_dir"
+    chmod 700 "$ssh_dir"
+    if [ ! -f "$pub_path" ]; then
+        printf 'Generating new SSH key at %s...\n' "$key_path"
+        ssh-keygen -t ed25519 -f "$key_path" -N "" -C "${USER:-user}@$(hostname)"
+    fi
+
+    copied=""
+    if copy_clipboard "$pub_path"; then
+        copied=" (copied to clipboard)"
+    fi
+
+    printf '\n=== GitHub SSH Key Setup ===\n' >/dev/tty
+    printf 'Your public key%s:\n' "$copied" >/dev/tty
+    cat "$pub_path" >/dev/tty
+    printf '\nAdd it at: https://github.com/settings/ssh/new\n' >/dev/tty
+
+    while true; do
+        printf "Press Enter after adding the key to GitHub (or type 'skip' to continue without SSH): " >/dev/tty
+        IFS= read -r reply </dev/tty || return 1
+        case "$reply" in
+            skip|s|none) return 1 ;;
+        esac
+        if test_github_ssh; then
+            printf 'GitHub SSH authentication verified.\n' >/dev/tty
+            return 0
+        fi
+        printf 'GitHub SSH check failed. Verify the key was added, then press Enter to retry or type skip.\n' >/dev/tty
+    done
+}
+
 clone_dot_repo() {
     slug=$1
     dest=$2
@@ -72,7 +135,6 @@ clone_dot_repo() {
             return 0
             ;;
     esac
-    # Prefer SSH first when GitHub SSH keys are already configured, then fall back to gh / HTTPS.
     if git clone "git@github.com:${slug}.git" "$dest"; then
         return 0
     fi
@@ -97,13 +159,34 @@ main() {
     install_pkg go go golang-go go golang
 
     DOT_REPO=${DOT_REPO:-Zhaoyikaiii/dot}
+    DEFAULT_VALUES_REPO='git@github.com:Zhaoyikaiii/dots.values.git'
     DOT_DIR=${DOT_DIR:-"$HOME/workspace/dot"}
     DOT_BIN_DIR=${DOT_BIN_DIR:-"$HOME/.local/bin"}
     VALUES_REPO=${DOT_VALUES_REPO:-}
 
-    if [ -z "$VALUES_REPO" ] && [ "${DOT_SKIP_BOOTSTRAP:-}" != 1 ] && [ "${DOT_NONINTERACTIVE:-}" != 1 ] && [ -r /dev/tty ]; then
-        printf 'Private dots.values Git URL (SSH, e.g. git@github.com:Zhaoyikaiii/dots.values.git; Enter to skip): ' >/dev/tty
-        IFS= read -r VALUES_REPO </dev/tty || VALUES_REPO=''
+    case "$VALUES_REPO" in
+        skip|none)
+            VALUES_REPO=''
+            ;;
+        '')
+            if [ "${DOT_SKIP_BOOTSTRAP:-}" != 1 ]; then
+                if [ "${DOT_NONINTERACTIVE:-}" = 1 ] || [ ! -r /dev/tty ]; then
+                    VALUES_REPO="$DEFAULT_VALUES_REPO"
+                else
+                    printf "Private dots.values Git URL [%s] (Enter for default, 'skip' to skip): " "$DEFAULT_VALUES_REPO" >/dev/tty
+                    IFS= read -r input_val </dev/tty || input_val=''
+                    case "$input_val" in
+                        '') VALUES_REPO="$DEFAULT_VALUES_REPO" ;;
+                        skip|none) VALUES_REPO='' ;;
+                        *) VALUES_REPO="$input_val" ;;
+                    esac
+                fi
+            fi
+            ;;
+    esac
+
+    if [ -n "$VALUES_REPO" ]; then
+        ensure_github_ssh || true
     fi
 
     if [ -e "$DOT_DIR/.git" ]; then
