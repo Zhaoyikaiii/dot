@@ -33,8 +33,10 @@ func newStatusCmd() *cobra.Command {
 		if err := w.flush(); err != nil {
 			return err
 		}
-		if err := e.syncRules(nil, true); err != nil {
-			return err
+		if e.hasRulesConfigured() {
+			if err := e.rulesStatus(false); err != nil {
+				return err
+			}
 		}
 		if err := e.workspaceStatus(); err != nil {
 			return err

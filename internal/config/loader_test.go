@@ -171,6 +171,20 @@ func TestLoadManifests(t *testing.T) {
 	}
 }
 
+func TestLoadStandaloneRules(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, filepath.Join(dir, "manifests", "rules.yaml"), "version: 1")
+	path := filepath.Join(dir, "rules.yaml")
+	writeFixture(t, path, "version: 2")
+	if got, err := LoadRules(dir); err != nil || got.Version != 2 {
+		t.Fatalf("standalone manifest: %+v, %v", got, err)
+	}
+	writeFixture(t, path, "version: [")
+	if _, err := LoadRules(dir); err == nil || !strings.Contains(err.Error(), path) {
+		t.Fatalf("invalid standalone manifest fell back to legacy: %v", err)
+	}
+}
+
 func TestLoadRuntime(t *testing.T) {
 	root := t.TempDir()
 	home, repo := filepath.Join(root, "home"), filepath.Join(root, "checkout")
@@ -180,7 +194,7 @@ func TestLoadRuntime(t *testing.T) {
 	}
 	writeFixture(t, filepath.Join(repo, "manifests", "dotfiles.yaml"), "version: 1")
 	writeFixture(t, filepath.Join(repo, "dot.yaml"), "workspace: from-repo\nos: linux\nverbose: true\n")
-	for _, k := range []string{"DOT_REPO", "DOT_WORKSPACE", "DOT_OS", "DOT_DRY_RUN", "DOT_VERBOSE", "DOT_VALUES_DIR", "DOT_VALUES_REPO"} {
+	for _, k := range []string{"DOT_REPO", "DOT_WORKSPACE", "DOT_OS", "DOT_DRY_RUN", "DOT_VERBOSE", "DOT_VALUES_DIR", "DOT_VALUES_REPO", "DOT_RULES_DIR", "DOT_RULES_REPO"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("HOME", home)
@@ -225,6 +239,55 @@ func TestLoadRuntime(t *testing.T) {
 	if _, err := LoadRuntime("", "", false, false); err == nil {
 		t.Error("accepted invalid dot.yaml")
 	}
+}
+
+func TestRulesRuntime(t *testing.T) {
+	home, repo, ws := t.TempDir(), t.TempDir(), t.TempDir()
+	for k, v := range map[string]string{
+		"HOME": home, "USERPROFILE": home, "DOT_OS": "linux", "DOT_DRY_RUN": "", "DOT_VERBOSE": "",
+		"DOT_VALUES_REPO": "", "DOT_VALUES_DIR": "", "DOT_RULES_REPO": "", "DOT_RULES_DIR": "",
+	} {
+		t.Setenv(k, v)
+	}
+	check := func(remote, dir string) RuntimeConfig {
+		t.Helper()
+		cfg, err := LoadRuntime(repo, ws, false, false)
+		if err != nil || cfg.RulesRepo != remote || cfg.RulesDir != dir {
+			t.Fatalf("rules config = %+v, %v, want %q %q", cfg, err, remote, dir)
+		}
+		return cfg
+	}
+	dir := filepath.Join(ws, "dots.rules")
+	writeFixture(t, filepath.Join(dir, "README.md"), "no manifest")
+	check("", "")
+	writeFixture(t, filepath.Join(repo, "manifests", "rules.yaml"), "version: 1")
+	check("", repo)
+	t.Setenv("DOT_RULES_REPO", "owner/dots.rules")
+	check("owner/dots.rules", dir)
+	t.Setenv("DOT_RULES_REPO", "")
+	writeFixture(t, filepath.Join(dir, "rules.yaml"), "version: 1")
+	check("", dir)
+
+	path := filepath.Join(home, ".config", "dots", "dot.yaml")
+	writeFixture(t, path, "verbose: true\n")
+	if err := SaveRulesUserConfigAt(path, "owner/rules", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveUserConfigAt(path, "owner/values", "private"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveRulesUserConfigAt(path, "", "custom"); err != nil {
+		t.Fatal(err)
+	}
+	cfg := check("owner/rules", "custom")
+	if !cfg.Verbose || cfg.ValuesRepo != "owner/values" || cfg.ValuesDir != "private" {
+		t.Fatalf("lost other user settings: %+v", cfg)
+	}
+	writeFixture(t, filepath.Join(repo, "dot.yaml"), "os: linux\n")
+	check("owner/rules", "custom")
+	t.Setenv("DOT_RULES_DIR", "override")
+	t.Setenv("DOT_RULES_REPO", "env/rules")
+	check("env/rules", "override")
 }
 
 func TestValuesRuntime(t *testing.T) {

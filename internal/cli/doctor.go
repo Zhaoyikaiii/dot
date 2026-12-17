@@ -72,11 +72,18 @@ func (e *appEnv) checkManifests() error {
 	}
 	check("dotfiles", err)
 
-	rm, err := config.LoadRules(e.RepoDir)
-	if err == nil {
-		_, err = rules.SyncGlobal(e.RepoDir, rm, e.resolver, rules.SyncOptions{DryRun: true})
+	switch {
+	case !e.hasRulesConfigured():
+		w.row("rules.yaml\tnot configured")
+	case !e.hasRulesCheckout():
+		w.row("rules.yaml\tmissing in %s", e.RulesDir)
+	default:
+		rm, err := e.loadRules()
+		if err == nil {
+			_, err = rules.SyncGlobal(e.RulesDir, rm, e.resolver, rules.SyncOptions{DryRun: true})
+		}
+		check("rules", err)
 	}
-	check("rules", err)
 
 	am, err := config.LoadApps(e.RepoDir)
 	if err == nil {
@@ -92,41 +99,67 @@ func (e *appEnv) checkManifests() error {
 	return errors.Join(append(problems, w.flush())...)
 }
 
-func (e *appEnv) scanSecrets() (err error) {
-	root, err := os.OpenRoot(e.RepoDir)
+func (e *appEnv) scanSecrets() error {
+	count, err := e.scanFiles(e.RepoDir, false, "configs")
+	if e.hasRulesCheckout() {
+		n, rulesErr := e.scanFiles(e.RulesDir, false, "AGENTS.base.md", "rules", "skills")
+		count += n
+		err = errors.Join(err, rulesErr)
+	}
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	paths, err := e.scanPaths(root.FS())
-	if err != nil {
-		return err
-	}
-	if len(paths) == 0 {
-		e.log.Warn("No files to scan under configs/ or rules/")
+	if count == 0 {
+		e.log.Warn("No configuration, rule or skill files to scan")
 		return nil
 	}
+	return e.println(fmt.Sprintf("Secret scan passed (%d files).", count))
+}
+
+func (e *appEnv) scanFiles(dir string, untracked bool, paths ...string) (count int, err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	files, err := e.scanPaths(dir, root.FS(), untracked, paths)
+	if err != nil {
+		return 0, err
+	}
 	var problems []error
-	for _, path := range paths {
-		data, err := root.ReadFile(filepath.FromSlash(path))
+	for _, path := range files {
+		name := filepath.FromSlash(path)
+		info, err := root.Lstat(name)
+		// Git still lists tracked deletions until git add -A stages them.
+		if errors.Is(err, fs.ErrNotExist) || err == nil && !info.Mode().IsRegular() {
+			continue
+		}
 		if err != nil {
 			problems = append(problems, err)
 			continue
 		}
+		data, err := root.ReadFile(name)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		count++
 		for _, f := range secret.ScanContent(path, data) {
 			problems = append(problems, fmt.Errorf("%s:%d: secret detected (%s) %s", f.Path, f.Line, f.Rule, f.Snippet))
 		}
 	}
-	if len(problems) == 0 {
-		return e.println(fmt.Sprintf("Secret scan passed (%d files).", len(paths)))
-	}
-	return errors.Join(problems...)
+	return count, errors.Join(problems...)
 }
 
-func (e *appEnv) scanPaths(repo fs.FS) ([]string, error) {
+func (e *appEnv) scanPaths(dir string, repo fs.FS, untracked bool, paths []string) ([]string, error) {
 	if _, err := fs.Stat(repo, ".git"); err == nil {
-		cmd := exec.CommandContext(e.ctx, "git", "ls-files", "-z", "--", "configs/", "rules/")
-		cmd.Dir, cmd.Stderr = e.RepoDir, e.errOut
+		args := []string{"ls-files", "-z", "--cached"}
+		if untracked {
+			args = append(args, "--others", "--exclude-standard")
+		}
+		args = append(args, "--")
+		cmd := exec.CommandContext(e.ctx, "git", append(args, paths...)...)
+		cmd.Dir, cmd.Stderr = dir, e.errOut
 		out, err := cmd.Output()
 		if err != nil {
 			return nil, fmt.Errorf("git ls-files: %w", err)
@@ -137,11 +170,11 @@ func (e *appEnv) scanPaths(repo fs.FS) ([]string, error) {
 	}
 
 	// A source archive has no Git index. Check the files shipped with it.
-	var paths []string
-	for _, dir := range []string{"configs", "rules"} {
-		err := fs.WalkDir(repo, dir, func(path string, d fs.DirEntry, err error) error {
+	var files []string
+	for _, start := range paths {
+		err := fs.WalkDir(repo, start, func(path string, d fs.DirEntry, err error) error {
 			if err == nil && d.Type().IsRegular() {
-				paths = append(paths, path)
+				files = append(files, path)
 			}
 			return err
 		})
@@ -149,5 +182,5 @@ func (e *appEnv) scanPaths(repo fs.FS) ([]string, error) {
 			return nil, err
 		}
 	}
-	return paths, nil
+	return files, nil
 }

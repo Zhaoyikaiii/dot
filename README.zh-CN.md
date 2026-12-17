@@ -9,7 +9,7 @@
 在全新的 Windows / macOS / Linux 机器上只需执行一条命令，引导脚本会自动完成：
 
 1. 自动补齐缺失的 `git`、`just`、`go`（Windows 用 WinGet，macOS 用 Homebrew，Linux 用 `apt`/`pacman`/`dnf` + `just` 官方脚本）。
-2. 提示确认私有 `dots.values` 仓库地址（默认 `git@github.com:Zhaoyikaiii/dots.values.git`，直接按回车采用，输入 `skip` 可跳过；非交互环境可设 `DOT_VALUES_REPO`）。
+2. 提示确认独立的 `dots.rules`（默认 `git@github.com:Zhaoyikaiii/dots.rules.git`）与私有 `dots.values`（默认 `git@github.com:Zhaoyikaiii/dots.values.git`）仓库地址——直接按回车采用默认值，输入 `skip` 可跳过（非交互环境可设 `DOT_RULES_REPO` / `DOT_VALUES_REPO`）。
 3. 自动检测 GitHub SSH 认证（`ssh -T git@github.com`）；如果新机器还没有密钥，会自动生成 `~/.ssh/id_ed25519`、复制公钥到剪贴板，并在终端等你粘到 `https://github.com/settings/ssh/new` 后按回车继续。
 4. 克隆 `dot`、编译安装 `dots`，并执行完整 `dots bootstrap`。
 
@@ -64,13 +64,14 @@ Windows 脚本会将安装目录加入用户和当前进程的 PATH。Unix 脚�
 | `dots pull` | 以 rebase 方式拉取远端更新，再应用配置、规则和技能。加 `--no-git` 可直接应用当前仓库内容。 |
 | `dots save` | 将本地配置写回仓库，扫描变更内容中的敏感信息，提交更改，并在有 origin 时推送。 |
 | `dots sync` | 保存并提交本地更改，拉取并变基，应用合并后的配置，最后推送。加 `--no-push` 可将提交留在本地。 |
-| `dots rules list` / `dots rules sync` | 列出规则组合和同步目标，或更新全局指令与技能。 |
-| `dots rules apply --profile go --dir ../seed` | 复制项目规则，并更新该项目 `AGENTS.md` 中由工具维护的区块。 |
+| `dots rules init` / `list` / `status` | 初始化独立 `dots.rules` 仓库模板，或查看规则组合、Git 状态与全局同步目标。 |
+| `dots rules pull` / `sync` / `save` | 拉取 `dots.rules` 并同步全局指令与技能，仅同步本地改动，或敏感扫描后提交推送 `dots.rules`。 |
+| `dots rules apply --profile go --dir ../seed` | 从 `dots.rules` 复制项目规则，并更新该项目 `AGENTS.md` 中由工具维护的区块。 |
 | `dots values init` / `dots values status` | 初始化私有 `dots.values` 仓库模板，或查看已配置的 Clash 订阅（URL 自动脱敏）与私有覆盖项。 |
 | `dots values pull` / `dots values apply` / `dots values save` | 拉取私有 `dots.values` 并写入 Clash Verge Rev 订阅（`profiles.yaml`）与 `zed_local`，或提交推送私有配置变更。 |
 | `dots apps list` / `dots apps install --group toolchains,lsp,linters` | 查看安装状态或按组安装（`core`、`toolchains`、`lsp`、`linters`、`fonts`、`network`、`editors`、`browsers`、`agents`）。用 `--only` 指定单个软件。 |
 | `dots workspace status` / `dots workspace init` | 查看或克隆缺失的仓库。已克隆的仓库保持原样。 |
-| `dots bootstrap` | 执行初始化。可用 `--values-repo <ssh地址>` 绑定私有 `dots.values`，`--group` 筛选安装组，或 `--skip-*` 跳过步骤。 |
+| `dots bootstrap` | 执行初始化。可用 `--rules-repo` / `--values-repo` 绑定独立仓库，`--group` 筛选安装组，或 `--skip-*` 跳过步骤。 |
 | `dots doctor` | 检查工具和清单，并扫描 `configs/` 和 `rules/` 中由 Git 跟踪的文件是否包含敏感信息。 |
 
 **推送前请检查整个工作区。** `save` 和 `sync` 都可能暂存仓库中的全部改动，包括无关文件。建议先用 `dots save --no-commit` 保存到本地，再用 `git status --short` 和 `git diff` 检查。加上 `--dry-run` 可以在不访问远端的情况下预览写入操作。例如，`dots pull --dry-run --os darwin` 会根据当前仓库预览 macOS 的目标路径和改动。
@@ -79,7 +80,7 @@ Windows 脚本会将安装目录加入用户和当前进程的 PATH。Unix 脚�
 
 - [dotfiles.yaml](manifests/dotfiles.yaml) 管理 Zed、Sublime Text、Alacritty、PowerShell 和 Windows Terminal。缺失的可选文件会被跳过。覆盖已有文件前，工具会在同级 `.dot-backups/` 目录中保存备份，默认保留五次快照。
 - Zed 设置按共享 JSON、平台专用配置、本地保留值的顺序合并。SSH 连接、代理、模型与助手服务、补全接口、终端 shell 和环境变量等信息留在本机。请勿将凭据写入仓库。
-- [rules.yaml](manifests/rules.yaml) 定义了 `global`、`go`、`frontend`、`testing` 和 `desktop` 五种规则组合。要修改全局指令，请编辑仓库中的[模板](rules/AGENTS.base.md)、[规则](rules/)和[技能](skills/)。共享内容写入 `~/.agents/`。只有当相应配置目录存在时，才会更新 Codex、Claude、agy 和 Zed。首次替换已有的全局指令文件时，会创建一份 `.dot-bak` 备份。
+- **独立规则与技能仓库（`dots.rules`）**：全局 AI 指令模板（`AGENTS.base.md`）、通用 `rules/*.md`、`skills/` 和 `rules.yaml` 全部独立存放在 `dots.rules` 仓库（默认 `<workspace>/dots.rules`，参考模板见 [examples/dots.rules/rules.example.yaml](examples/dots.rules/rules.example.yaml)，也可用 `dots rules init` 生成）。共享内容写入 `~/.agents/`，Codex、Claude、agy、Zed 仅在对应配置目录存在时更新，首次替换会留 `.dot-bak` 备份。
 - [workspace.yaml](manifests/workspace.yaml) 包含 TheForest、seed 和可选的 dot。Windows 有 D 盘时使用 `D:\workspace`，其他情况默认使用 `~/workspace`。
 - **敏感配置分离（`dots.values`）**：Clash Verge Rev 订阅地址、Zed 私有 `proxy` / `ssh_connections` 及其他敏感文件统一存放在独立的私有 Git 仓库（`dots.values`），绝不进入 `dot`。参考模板见 [examples/dots.values/values.example.yaml](examples/dots.values/values.example.yaml)，也可用 `dots values init` 一键生成。绑定的仓库地址保存在本机 `~/.config/dots/dot.yaml`，不会提交到 `dot`。
 

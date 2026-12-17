@@ -31,6 +31,8 @@ func NewRootCmd() *cobra.Command {
 	flags := root.PersistentFlags()
 	flags.String("repo", "", "Dot repository path (DOT_REPO)")
 	flags.String("workspace", "", "Workspace root (DOT_WORKSPACE)")
+	flags.String("rules-repo", "", "Standalone dots.rules Git URL or owner/repo (DOT_RULES_REPO)")
+	flags.String("rules-dir", "", "Local dots.rules checkout (DOT_RULES_DIR)")
 	flags.String("values-repo", "", "Private dots.values Git URL or owner/repo (DOT_VALUES_REPO)")
 	flags.String("values-dir", "", "Local dots.values checkout (DOT_VALUES_DIR)")
 	flags.String("os", "", "Target OS for inspection or dry runs: windows, darwin, linux (DOT_OS)")
@@ -86,6 +88,17 @@ func runtimeContext(cmd *cobra.Command) (*appEnv, error) {
 	}
 	if goos != "" {
 		cfg.OS = goos
+	}
+	if flags.Changed("rules-repo") {
+		cfg.RulesRepo, _ = flags.GetString("rules-repo")
+	}
+	if flags.Changed("rules-dir") {
+		cfg.RulesDir, _ = flags.GetString("rules-dir")
+	}
+	cfg.RulesRepo = config.NormalizeSSHRepo(cfg.RulesRepo)
+	// A remote supplied on the CLI supersedes the legacy in-tree fallback.
+	if cfg.RulesRepo != "" && (cfg.RulesDir == "" || cfg.RulesDir == cfg.RepoDir && !flags.Changed("rules-dir")) {
+		cfg.RulesDir = filepath.Join(cfg.WorkspaceDir, "dots.rules")
 	}
 	if flags.Changed("values-repo") {
 		cfg.ValuesRepo, _ = flags.GetString("values-repo")

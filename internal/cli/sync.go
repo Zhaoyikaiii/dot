@@ -9,14 +9,14 @@ import (
 
 func newSyncCmd() *cobra.Command {
 	var message string
-	var noPush bool
+	var noPush, noGit, skipRules bool
 	var private valuesFlags
 	cmd := newModuleCommand("sync", "Save local edits, rebase, apply updates and push", func(e *appEnv, modules []string) error {
 		if err := e.capture(modules); err != nil {
 			return err
 		}
 		var origin bool
-		if !e.DryRun {
+		if !e.DryRun && !noGit {
 			changed, err := e.git.HasChanges(e.ctx)
 			if err != nil {
 				return err
@@ -31,10 +31,7 @@ func newSyncCmd() *cobra.Command {
 				return err
 			}
 		}
-		if err := e.apply(modules, false, false); err != nil {
-			return err
-		}
-		if err := e.pullValues(private, false); err != nil {
+		if err := e.applyUpdates(modules, skipRules, noGit, private); err != nil {
 			return err
 		}
 		if origin && !noPush {
@@ -45,6 +42,8 @@ func newSyncCmd() *cobra.Command {
 	private.bind(cmd)
 	cmd.Flags().StringVarP(&message, "message", "m", defaultMessage, "Commit message")
 	cmd.Flags().BoolVar(&noPush, "no-push", false, "Keep commits local")
+	cmd.Flags().BoolVar(&noGit, "no-git", false, "Skip Git commits, clones, pulls and pushes")
+	cmd.Flags().BoolVar(&skipRules, "skip-rules", false, "Skip global rules and skills")
 	return cmd
 }
 

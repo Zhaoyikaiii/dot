@@ -4,6 +4,8 @@ package config
 type RuntimeConfig struct {
 	RepoDir      string
 	WorkspaceDir string
+	RulesRepo    string
+	RulesDir     string
 	ValuesRepo   string
 	ValuesDir    string
 	OS           string

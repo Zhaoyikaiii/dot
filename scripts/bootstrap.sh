@@ -126,6 +126,31 @@ ensure_github_ssh() {
     done
 }
 
+read_repo_selection() {
+    label=$1
+    env_val=$2
+    default_url=$3
+    case "$env_val" in
+        skip|none) printf ''; return 0 ;;
+        ?*) printf '%s' "$env_val"; return 0 ;;
+    esac
+    if [ "${DOT_SKIP_BOOTSTRAP:-}" = 1 ]; then
+        printf ''
+        return 0
+    fi
+    if [ "${DOT_NONINTERACTIVE:-}" = 1 ] || [ ! -r /dev/tty ]; then
+        printf '%s' "$default_url"
+        return 0
+    fi
+    printf "%s [%s] (Enter for default, 'skip' to skip): " "$label" "$default_url" >/dev/tty
+    IFS= read -r input_val </dev/tty || input_val=''
+    case "$input_val" in
+        '') printf '%s' "$default_url" ;;
+        skip|none) printf '' ;;
+        *) printf '%s' "$input_val" ;;
+    esac
+}
+
 clone_dot_repo() {
     slug=$1
     dest=$2
@@ -159,33 +184,13 @@ main() {
     install_pkg go go golang-go go golang
 
     DOT_REPO=${DOT_REPO:-Zhaoyikaiii/dot}
-    DEFAULT_VALUES_REPO='git@github.com:Zhaoyikaiii/dots.values.git'
     DOT_DIR=${DOT_DIR:-"$HOME/workspace/dot"}
     DOT_BIN_DIR=${DOT_BIN_DIR:-"$HOME/.local/bin"}
-    VALUES_REPO=${DOT_VALUES_REPO:-}
 
-    case "$VALUES_REPO" in
-        skip|none)
-            VALUES_REPO=''
-            ;;
-        '')
-            if [ "${DOT_SKIP_BOOTSTRAP:-}" != 1 ]; then
-                if [ "${DOT_NONINTERACTIVE:-}" = 1 ] || [ ! -r /dev/tty ]; then
-                    VALUES_REPO="$DEFAULT_VALUES_REPO"
-                else
-                    printf "Private dots.values Git URL [%s] (Enter for default, 'skip' to skip): " "$DEFAULT_VALUES_REPO" >/dev/tty
-                    IFS= read -r input_val </dev/tty || input_val=''
-                    case "$input_val" in
-                        '') VALUES_REPO="$DEFAULT_VALUES_REPO" ;;
-                        skip|none) VALUES_REPO='' ;;
-                        *) VALUES_REPO="$input_val" ;;
-                    esac
-                fi
-            fi
-            ;;
-    esac
+    RULES_REPO=$(read_repo_selection 'Agent rules Git URL' "${DOT_RULES_REPO:-}" 'git@github.com:Zhaoyikaiii/dots.rules.git')
+    VALUES_REPO=$(read_repo_selection 'Private dots.values Git URL' "${DOT_VALUES_REPO:-}" 'git@github.com:Zhaoyikaiii/dots.values.git')
 
-    if [ -n "$VALUES_REPO" ]; then
+    if [ -n "$RULES_REPO" ] || [ -n "$VALUES_REPO" ]; then
         ensure_github_ssh || true
     fi
 
@@ -208,11 +213,14 @@ main() {
 
     if [ "${DOT_SKIP_BOOTSTRAP:-}" != 1 ]; then
         # The CLI resolves DOT_REPO as a local checkout.
-        if [ -n "$VALUES_REPO" ]; then
-            DOT_REPO="$PWD" "${DOT_BIN_DIR}/dots" bootstrap --values-repo "$VALUES_REPO"
-        else
-            DOT_REPO="$PWD" "${DOT_BIN_DIR}/dots" bootstrap
+        set -- bootstrap
+        if [ -n "$RULES_REPO" ]; then
+            set -- "$@" --rules-repo "$RULES_REPO"
         fi
+        if [ -n "$VALUES_REPO" ]; then
+            set -- "$@" --values-repo "$VALUES_REPO"
+        fi
+        DOT_REPO="$PWD" "${DOT_BIN_DIR}/dots" "$@"
     fi
 }
 

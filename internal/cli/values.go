@@ -197,22 +197,29 @@ func (e *appEnv) initValues(dir string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(e.ValuesDir, ".git")); errors.Is(err, fs.ErrNotExist) {
-		if err := e.RunInDir(e.ctx, e.ValuesDir, "git", "init"); err != nil {
-			return fmt.Errorf("git init dots.values: %w", err)
-		}
-	} else if err != nil {
+	if err := e.initCheckout("dots.values", e.ValuesDir, created); err != nil {
 		return err
-	}
-	for _, name := range created {
-		if err := e.println("Created", filepath.Join(e.ValuesDir, name)); err != nil {
-			return err
-		}
 	}
 	return e.println("Edit values.yaml in", e.ValuesDir, "and push it to a private GitHub repository.")
 }
 
-func (e *appEnv) rememberValues() error {
+func (e *appEnv) initCheckout(name, dir string, created []string) error {
+	if _, err := os.Stat(filepath.Join(dir, ".git")); errors.Is(err, fs.ErrNotExist) {
+		if err := e.RunInDir(e.ctx, dir, "git", "init"); err != nil {
+			return fmt.Errorf("git init %s: %w", name, err)
+		}
+	} else if err != nil {
+		return err
+	}
+	for _, file := range created {
+		if err := e.println("Created", filepath.Join(dir, file)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *appEnv) rememberCheckout(repo, dir string, save func(string, string, string) error) error {
 	path, err := config.UserConfigPath(e.OS, os.Getenv)
 	if err != nil {
 		return err
@@ -220,11 +227,11 @@ func (e *appEnv) rememberValues() error {
 	if err := values.CheckOutsideRepo(e.RepoDir, path); err != nil {
 		return err
 	}
-	dir, err := filepath.Abs(e.ValuesDir)
+	dir, err = filepath.Abs(dir)
 	if err != nil {
 		return err
 	}
-	return config.SaveUserConfigAt(path, e.ValuesRepo, dir)
+	return save(path, repo, dir)
 }
 
 func (e *appEnv) pullValues(flags valuesFlags, noGit bool) error {
@@ -244,32 +251,36 @@ func (e *appEnv) prepareValues(noGit bool) error {
 	if noGit {
 		return nil
 	}
-	if _, err := os.Stat(filepath.Join(e.ValuesDir, ".git")); errors.Is(err, fs.ErrNotExist) {
-		if e.ValuesRepo == "" || e.hasValuesCheckout() {
+	return e.prepareCheckout("dots.values", e.ValuesDir, e.ValuesRepo, e.hasValuesCheckout)
+}
+
+func (e *appEnv) prepareCheckout(name, dir, remote string, hasManifest func() bool) error {
+	if _, err := os.Stat(filepath.Join(dir, ".git")); errors.Is(err, fs.ErrNotExist) {
+		if remote == "" || hasManifest() {
 			return nil // A local, unversioned checkout is also usable.
 		}
 		if e.DryRun {
-			return e.println("Would clone dots.values into", e.ValuesDir)
+			return e.println("Would clone", name, "into", dir)
 		}
 		// Git diagnostics may echo private URLs.
-		cmd := exec.CommandContext(e.ctx, "git", "clone", "--", e.ValuesRepo, e.ValuesDir)
+		cmd := exec.CommandContext(e.ctx, "git", "clone", "--", remote, dir)
 		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("git clone dots.values into %s: %w", e.ValuesDir, err)
+			return fmt.Errorf("git clone %s into %s: %w", name, dir, err)
 		}
 		return nil
 	} else if err != nil {
 		return err
 	}
 	if e.DryRun {
-		return e.println("Would pull dots.values in", e.ValuesDir)
+		return e.println("Would pull", name, "in", dir)
 	}
-	repo := gitops.New(e.ValuesDir)
+	repo := gitops.New(dir)
 	origin, err := repo.HasRemote(e.ctx, "origin")
 	if err != nil || !origin {
 		return err
 	}
 	if _, err := repo.PullRebase(e.ctx); err != nil {
-		return errors.New("git pull --rebase failed in dots.values, check the private checkout and its upstream")
+		return fmt.Errorf("git pull --rebase failed in %s, check the checkout and its upstream", name)
 	}
 	return nil
 }
@@ -301,16 +312,20 @@ func (e *appEnv) saveValues(message string, noCommit, noPush bool) error {
 	if noCommit || e.DryRun {
 		return e.println("Leaving dots.values uncommitted in", e.ValuesDir)
 	}
-	repo := gitops.New(e.ValuesDir)
+	return e.commitCheckout("dots.values", e.ValuesDir, message, noPush)
+}
+
+func (e *appEnv) commitCheckout(name, dir, message string, noPush bool) error {
+	repo := gitops.New(dir)
 	created, err := repo.CommitAndPush(e.ctx, message, false)
 	if err != nil {
 		return err
 	}
 	if created {
-		if err := e.println("Committed dots.values:", message); err != nil {
+		if err := e.println("Committed", name+":", message); err != nil {
 			return err
 		}
-	} else if err := e.println("Nothing to commit in dots.values."); err != nil {
+	} else if err := e.println("Nothing to commit in", name+"."); err != nil {
 		return err
 	}
 	if noPush {
@@ -325,17 +340,17 @@ func (e *appEnv) saveValues(message string, noCommit, noPush bool) error {
 		return err
 	}
 	if branch == "" {
-		return errors.New("cannot push dots.values from detached HEAD")
+		return fmt.Errorf("cannot push %s from detached HEAD", name)
 	}
 	cmd := exec.CommandContext(e.ctx, "git", "push", "--set-upstream", "origin", branch)
-	cmd.Dir = e.ValuesDir
+	cmd.Dir = dir
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("git push dots.values: %w", err)
+		return fmt.Errorf("git push %s: %w", name, err)
 	}
-	return e.println("Pushed dots.values to origin.")
+	return e.println("Pushed", name, "to origin.")
 }
 
-func displayValuesRepo(raw string) string {
+func displayRepo(raw string) string {
 	if raw == "" {
 		return "(local only)"
 	}
@@ -360,7 +375,7 @@ func (e *appEnv) valuesStatus(detailed bool) error {
 		return e.println("Values: not configured. Run dots values init to get started.")
 	}
 	w := e.table()
-	w.row("\nValues\t%s\nValues repo\t%s", e.ValuesDir, displayValuesRepo(e.ValuesRepo))
+	w.row("\nValues\t%s\nValues repo\t%s", e.ValuesDir, displayRepo(e.ValuesRepo))
 	if detailed {
 		if _, err := os.Stat(filepath.Join(e.ValuesDir, ".git")); err == nil {
 			e.gitStatus(w, gitops.New(e.ValuesDir))

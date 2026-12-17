@@ -1,5 +1,6 @@
+# Example manifest for a standalone `dots.rules` repository (`dots rules init`).
 version: 1
-base_template: "rules/AGENTS.base.md"
+base_template: "AGENTS.base.md"
 rules_dir: "rules"
 skills_dir: "skills"
 

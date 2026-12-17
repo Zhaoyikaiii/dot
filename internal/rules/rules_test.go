@@ -3,6 +3,7 @@ package rules
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,6 +59,44 @@ func fixture(t *testing.T) (string, config.RulesManifest) {
 			"global": {Description: "All tasks", Rules: []string{"general.md", "go.md"}},
 			"test":   {Rules: []string{"tests.md", "go.md"}},
 		},
+	}
+}
+
+func TestInit(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "dots.rules")
+	created, err := Init(dir)
+	if err != nil || !slices.Equal(created, []string{"rules.yaml", "AGENTS.base.md", ".gitignore", "README.md"}) {
+		t.Fatalf("created %v, %v", created, err)
+	}
+	for _, name := range []string{"rules", "skills"} {
+		if info, err := os.Stat(filepath.Join(dir, name)); err != nil || !info.IsDir() {
+			t.Fatalf("expected directory %s: %v", name, err)
+		}
+	}
+	m, err := config.LoadRules(dir)
+	if err != nil || m.BaseTemplate != "AGENTS.base.md" || m.RulesDir != "rules" || m.SkillsDir != "skills" {
+		t.Fatalf("manifest: %+v, %v", m, err)
+	}
+	if _, err := RenderGlobalAgents(dir, m, "global"); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, target := range m.GlobalTargets {
+		names = append(names, target.Name)
+	}
+	if !slices.Equal(names, []string{"agents-shared", "codex", "claude", "agy", "zed"}) {
+		t.Fatalf("starter targets: %v", names)
+	}
+	for _, file := range created {
+		put(t, filepath.Join(dir, file), "keep me")
+	}
+	if again, err := Init(dir); err != nil || len(again) != 0 {
+		t.Fatalf("second init: %v, %v", again, err)
+	}
+	for _, file := range created {
+		if got := read(t, filepath.Join(dir, file)); got != "keep me" {
+			t.Errorf("overwrote %s", file)
+		}
 	}
 }
 

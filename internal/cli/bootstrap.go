@@ -4,6 +4,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Zhaoyikaiii/dot/internal/apps"
+	"github.com/Zhaoyikaiii/dot/internal/config"
 )
 
 func newBootstrapCmd() *cobra.Command {
@@ -27,15 +28,33 @@ func newBootstrapCmd() *cobra.Command {
 				return err
 			}
 			if e.ValuesRepo != "" && !e.DryRun {
-				if err := e.rememberValues(); err != nil {
+				if err := e.rememberCheckout(e.ValuesRepo, e.ValuesDir, config.SaveUserConfigAt); err != nil {
 					return err
 				}
 			}
 		}
-		if err := e.apply(nil, skipDotfiles, skipRules); err != nil || !withValues {
-			return err
+		if !skipDotfiles {
+			if err := e.applyDotfiles(nil); err != nil {
+				return err
+			}
 		}
-		return e.applyValues(private.noFetch)
+		if !skipRules && (e.RulesRepo != "" || e.hasRulesCheckout()) {
+			if err := e.prepareRules(noGit); err != nil {
+				return err
+			}
+			if e.RulesRepo != "" && !e.DryRun {
+				if err := e.rememberCheckout(e.RulesRepo, e.RulesDir, config.SaveRulesUserConfigAt); err != nil {
+					return err
+				}
+			}
+			if err := e.syncRules(nil, e.DryRun); err != nil {
+				return err
+			}
+		}
+		if withValues {
+			return e.applyValues(private.noFetch)
+		}
+		return nil
 	})
 	private.bind(cmd)
 	flags := cmd.Flags()

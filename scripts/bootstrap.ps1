@@ -92,6 +92,22 @@
         }
     }
 
+    function Read-RepoSelection {
+        param([string]$Label, [string]$EnvVal, [string]$DefaultUrl)
+        if ($EnvVal -match '^(skip|none)$') { return '' }
+        if ($EnvVal) { return $EnvVal }
+        if ($env:DOT_SKIP_BOOTSTRAP -eq '1') { return '' }
+        if ($env:DOT_NONINTERACTIVE -eq '1') { return $DefaultUrl }
+        try {
+            $inputVal = (Read-Host "$Label [$DefaultUrl] (Enter for default, 'skip' to skip)").Trim()
+            if (-not $inputVal) { return $DefaultUrl }
+            if ($inputVal -match '^(skip|none)$') { return '' }
+            return $inputVal
+        } catch {
+            return $DefaultUrl
+        }
+    }
+
     function Clone-DotRepo {
         param([string]$SlugOrUrl, [string]$Dest)
         if ($SlugOrUrl -match '^(git@|ssh://|https?://)') {
@@ -115,7 +131,6 @@
     Ensure-Prereq -Command 'go' -WingetId 'GoLang.Go'
 
     $Repo = if ($env:DOT_REPO) { $env:DOT_REPO } else { 'Zhaoyikaiii/dot' }
-    $DefaultValuesRepo = 'git@github.com:Zhaoyikaiii/dots.values.git'
     $DotDir = if ($env:DOT_DIR) {
         $env:DOT_DIR
     } elseif (Test-Path -LiteralPath 'D:\' -PathType Container) {
@@ -125,29 +140,10 @@
     }
     $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\dots'
 
-    $ValuesRepo = $env:DOT_VALUES_REPO
-    if ($ValuesRepo -match '^(skip|none)$') {
-        $ValuesRepo = ''
-    } elseif (-not $ValuesRepo -and $env:DOT_SKIP_BOOTSTRAP -ne '1') {
-        if ($env:DOT_NONINTERACTIVE -eq '1') {
-            $ValuesRepo = $DefaultValuesRepo
-        } else {
-            try {
-                $inputVal = (Read-Host "Private dots.values Git URL [$DefaultValuesRepo] (Enter for default, 'skip' to skip)").Trim()
-                if (-not $inputVal) {
-                    $ValuesRepo = $DefaultValuesRepo
-                } elseif ($inputVal -match '^(skip|none)$') {
-                    $ValuesRepo = ''
-                } else {
-                    $ValuesRepo = $inputVal
-                }
-            } catch {
-                $ValuesRepo = $DefaultValuesRepo
-            }
-        }
-    }
+    $RulesRepo = Read-RepoSelection -Label 'Agent rules Git URL' -EnvVal $env:DOT_RULES_REPO -DefaultUrl 'git@github.com:Zhaoyikaiii/dots.rules.git'
+    $ValuesRepo = Read-RepoSelection -Label 'Private dots.values Git URL' -EnvVal $env:DOT_VALUES_REPO -DefaultUrl 'git@github.com:Zhaoyikaiii/dots.values.git'
 
-    if ($ValuesRepo -or $Repo -notmatch '^https?://') {
+    if ($RulesRepo -or $ValuesRepo -or $Repo -notmatch '^https?://') {
         [void](Ensure-GitHubSSH)
     }
 
@@ -185,6 +181,9 @@
             # The CLI expects a local path in DOT_REPO, not the installer slug.
             $env:DOT_REPO = $PWD.Path
             $bootstrapArgs = @('bootstrap')
+            if ($RulesRepo) {
+                $bootstrapArgs += @('--rules-repo', $RulesRepo)
+            }
             if ($ValuesRepo) {
                 $bootstrapArgs += @('--values-repo', $ValuesRepo)
             }

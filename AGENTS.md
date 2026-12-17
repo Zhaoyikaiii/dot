@@ -10,8 +10,10 @@ is `dots` so Graphviz can keep the command `dot`.
   overlay, template and profile rule on disk, including filename case.
 - Keep app settings in `configs/`. Preserve local Zed keys in
   `manifests/dotfiles.yaml`. Keep tokens, credentials and backups out of Git.
-- Edit [rules/AGENTS.base.md](rules/AGENTS.base.md), `rules/` and `skills/`
-  for global changes. This file governs contributions to the dot repository.
+- Edit agent instructions, rules and skills in the standalone `dots.rules`
+  repository (`dots rules status` / `dots rules save`), not here. Keep private
+  subscriptions and credentials in the standalone `dots.values` repository.
+  This file governs contributions to the `dot` repository only.
 - Check package managers against `internal/apps/installer.go`. Test the
   Windows, Darwin and Linux mappings with `dots bootstrap --dry-run --os <os>`.
 - Keep [English](README.md) and [Chinese](README.zh-CN.md) usage in sync.

@@ -12,18 +12,18 @@ func newPullCmd() *cobra.Command {
 	var noGit, skipRules, onlyRules bool
 	var private valuesFlags
 	cmd := newModuleCommand("pull", "Update the repository and apply dotfiles, rules and skills", func(e *appEnv, modules []string) error {
+		if onlyRules {
+			return e.pullRules(nil, noGit)
+		}
 		if !noGit && !e.DryRun {
 			if _, err := e.pullOrigin(); err != nil {
 				return err
 			}
 		}
-		if err := e.apply(modules, onlyRules, skipRules); err != nil || onlyRules {
-			return err
-		}
-		return e.pullValues(private, noGit)
+		return e.applyUpdates(modules, skipRules, noGit, private)
 	})
 	private.bind(cmd)
-	cmd.Flags().BoolVar(&noGit, "no-git", false, "Skip git pull --rebase")
+	cmd.Flags().BoolVar(&noGit, "no-git", false, "Skip Git clones and pulls")
 	cmd.Flags().BoolVar(&skipRules, "skip-rules", false, "Skip global rules and skills")
 	cmd.Flags().BoolVar(&onlyRules, "only-rules", false, "Apply only global rules and skills")
 	cmd.MarkFlagsMutuallyExclusive("skip-rules", "only-rules")
@@ -43,21 +43,25 @@ func (e *appEnv) pullOrigin() (bool, error) {
 	return true, err
 }
 
-func (e *appEnv) apply(modules []string, skipDotfiles, skipRules bool) error {
-	if !skipDotfiles {
-		engine, err := e.dotfiles()
-		if err != nil {
-			return err
-		}
-		results, err := engine.Pull(syncer.Options{Modules: modules, DryRun: e.DryRun})
-		if err := errors.Join(err, e.printDotfiles(results)); err != nil {
+func (e *appEnv) applyUpdates(modules []string, skipRules, noGit bool, private valuesFlags) error {
+	if err := e.applyDotfiles(modules); err != nil {
+		return err
+	}
+	if !skipRules && e.hasRulesConfigured() {
+		if err := e.pullRules(nil, noGit); err != nil {
 			return err
 		}
 	}
-	if !skipRules {
-		return e.syncRules(nil, e.DryRun)
+	return e.pullValues(private, noGit)
+}
+
+func (e *appEnv) applyDotfiles(modules []string) error {
+	engine, err := e.dotfiles()
+	if err != nil {
+		return err
 	}
-	return nil
+	results, err := engine.Pull(syncer.Options{Modules: modules, DryRun: e.DryRun})
+	return errors.Join(err, e.printDotfiles(results))
 }
 
 func (e *appEnv) printDotfiles(results []syncer.ActionResult) error {

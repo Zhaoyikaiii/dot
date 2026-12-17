@@ -154,8 +154,11 @@ func MatchesOS(allowed []string, goos string) bool {
 }
 
 func loadManifest[T any](repoDir, name string) (T, error) {
+	return readManifest[T](filepath.Join(repoDir, "manifests", name+".yaml"))
+}
+
+func readManifest[T any](path string) (T, error) {
 	var manifest T
-	path := filepath.Join(repoDir, "manifests", name+".yaml")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return manifest, err
@@ -170,8 +173,12 @@ func LoadDotfiles(repoDir string) (DotfilesManifest, error) {
 	return loadManifest[DotfilesManifest](repoDir, "dotfiles")
 }
 
-func LoadRules(repoDir string) (RulesManifest, error) {
-	return loadManifest[RulesManifest](repoDir, "rules")
+func LoadRules(rulesDir string) (RulesManifest, error) {
+	m, err := readManifest[RulesManifest](filepath.Join(rulesDir, "rules.yaml"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return loadManifest[RulesManifest](rulesDir, "rules")
+	}
+	return m, err
 }
 
 func LoadApps(repoDir string) (AppsManifest, error) {
@@ -219,7 +226,16 @@ func UserConfigPath(goos string, env func(string) string) (string, error) {
 
 // SaveUserConfigAt updates only the supplied private checkout settings.
 func SaveUserConfigAt(path, valuesRepo, valuesDir string) error {
-	if valuesRepo == "" && valuesDir == "" {
+	return saveCheckoutAt(path, "values", valuesRepo, valuesDir)
+}
+
+// SaveRulesUserConfigAt preserves the private checkout and other user settings.
+func SaveRulesUserConfigAt(path, rulesRepo, rulesDir string) error {
+	return saveCheckoutAt(path, "rules", rulesRepo, rulesDir)
+}
+
+func saveCheckoutAt(path, name, repo, dir string) error {
+	if repo == "" && dir == "" {
 		return nil
 	}
 	var settings map[string]any
@@ -234,11 +250,11 @@ func SaveUserConfigAt(path, valuesRepo, valuesDir string) error {
 	if settings == nil {
 		settings = make(map[string]any)
 	}
-	if valuesRepo != "" {
-		settings["values_repo"] = valuesRepo
+	if repo != "" {
+		settings[name+"_repo"] = repo
 	}
-	if valuesDir != "" {
-		settings["values_dir"] = valuesDir
+	if dir != "" {
+		settings[name+"_dir"] = dir
 	}
 	data, err = yaml.Marshal(settings)
 	if err != nil {
@@ -299,7 +315,7 @@ func readRuntimeFile(v *viper.Viper, repo, userPath string) error {
 		return err
 	}
 	// A checkout config still takes precedence. Fall back to the user's
-	// private checkout settings even when the shared config exists.
+	// standalone checkout settings even when the shared config exists.
 	user := v
 	if err == nil {
 		user = viper.New()
@@ -311,7 +327,7 @@ func readRuntimeFile(v *viper.Viper, repo, userPath string) error {
 		return err
 	}
 	if user != v {
-		for _, key := range []string{"values_repo", "values_dir"} {
+		for _, key := range []string{"rules_repo", "rules_dir", "values_repo", "values_dir"} {
 			v.SetDefault(key, user.GetString(key))
 		}
 	}
@@ -328,6 +344,11 @@ func runtimeBool(v *viper.Viper, name string, flag bool) (bool, error) {
 		return false, fmt.Errorf("%s: %w", name, err)
 	}
 	return value, nil
+}
+
+func hasFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func LoadRuntime(repoDirOverride, workspaceOverride string, dryRun, verbose bool) (RuntimeConfig, error) {
@@ -391,18 +412,31 @@ func LoadRuntime(repoDirOverride, workspaceOverride string, dryRun, verbose bool
 	if err != nil {
 		return RuntimeConfig{}, err
 	}
+	repo = filepath.Clean(repo)
+	rulesRepo := strings.TrimSpace(v.GetString("rules_repo"))
+	rulesDir := v.GetString("rules_dir")
+	if rulesDir == "" {
+		path := filepath.Join(dir, "dots.rules")
+		switch {
+		case rulesRepo != "" || hasFile(filepath.Join(path, "rules.yaml")):
+			rulesDir = path
+		case hasFile(filepath.Join(repo, "manifests", "rules.yaml")):
+			rulesDir = repo
+		}
+	}
 	valuesRepo := strings.TrimSpace(v.GetString("values_repo"))
 	valuesDir := v.GetString("values_dir")
 	if valuesDir == "" {
 		path := filepath.Join(dir, "dots.values")
-		info, err := os.Stat(filepath.Join(path, "values.yaml"))
-		if valuesRepo != "" || err == nil && info.Mode().IsRegular() {
+		if valuesRepo != "" || hasFile(filepath.Join(path, "values.yaml")) {
 			valuesDir = path
 		}
 	}
 	return RuntimeConfig{
-		RepoDir:      filepath.Clean(repo),
+		RepoDir:      repo,
 		WorkspaceDir: filepath.Clean(dir),
+		RulesRepo:    rulesRepo,
+		RulesDir:     rulesDir,
 		ValuesRepo:   valuesRepo,
 		ValuesDir:    valuesDir,
 		OS:           v.GetString("os"),

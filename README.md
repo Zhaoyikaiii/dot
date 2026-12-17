@@ -9,7 +9,7 @@
 Run one command on a fresh Windows, macOS, or Linux machine. The bootstrap script automatically:
 
 1. Installs missing `git`, `just`, and `go` prerequisites via WinGet (Windows), Homebrew (macOS), or `apt`/`pacman`/`dnf` (Linux).
-2. Prompts for your private `dots.values` repository URL (defaults to `git@github.com:Zhaoyikaiii/dots.values.git` — press Enter to accept, or type `skip`). Set `DOT_VALUES_REPO` to override non-interactively.
+2. Prompts for your standalone `dots.rules` (default `git@github.com:Zhaoyikaiii/dots.rules.git`) and private `dots.values` (default `git@github.com:Zhaoyikaiii/dots.values.git`) Git URLs — press Enter to accept defaults, or type `skip`. Set `DOT_RULES_REPO` / `DOT_VALUES_REPO` to override non-interactively.
 3. Verifies GitHub SSH authentication (`ssh -T git@github.com`). On a new machine without a key, it generates `~/.ssh/id_ed25519`, copies the public key to your clipboard, and waits while you paste it at `https://github.com/settings/ssh/new`.
 4. Clones `dot`, compiles and installs `dots`, and runs `dots bootstrap` end-to-end.
 
@@ -64,13 +64,14 @@ Run `dots status` and `dots diff` before choosing a direction. The diff shows lo
 | `dots pull` | Rebase from the remote, then apply configs, rules and skills. Use `--no-git` to apply the current checkout. |
 | `dots save` | Capture local settings, scan changed content for secrets, commit changes and push to origin when available. |
 | `dots sync` | Capture and commit local changes, rebase, apply the result and push. Use `--no-push` to keep commits local. |
-| `dots rules list` / `dots rules sync` | List profiles and targets or refresh global instructions and skills. |
-| `dots rules apply --profile go --dir ../seed` | Copy project rules and update the managed block in the project's `AGENTS.md`. |
+| `dots rules init` / `list` / `status` | Scaffold a standalone `dots.rules` repo or inspect profiles, Git state, and global AI targets. |
+| `dots rules pull` / `sync` / `save` | Pull `dots.rules` and sync global instructions & skills, sync local edits, or secret-scan, commit & push `dots.rules`. |
+| `dots rules apply --profile go --dir ../seed` | Copy project rules from `dots.rules` and update the managed block in the project's `AGENTS.md`. |
 | `dots values init` / `dots values status` | Scaffold a private `dots.values` repo or inspect configured Clash subscriptions (URLs masked) and private overlays. |
 | `dots values pull` / `dots values apply` / `dots values save` | Sync private `dots.values` over Git, provision Clash Verge Rev `profiles.yaml` + subscriptions & `zed_local`, or commit & push private edits. |
 | `dots apps list` / `dots apps install --group toolchains,lsp,linters` | Check installed apps or install selected groups (`core`, `toolchains`, `lsp`, `linters`, `fonts`, `network`, `editors`, `browsers`, `agents`). Use `--only` for specific apps. |
 | `dots workspace status` / `dots workspace init` | Check or clone missing repositories. Existing clones stay in place. |
-| `dots bootstrap` | Run setup. Pass `--values-repo <ssh-url>` to bind `dots.values`, `--group` to filter apps, or `--skip-*` to skip steps. |
+| `dots bootstrap` | Run setup. Pass `--rules-repo` / `--values-repo` to bind standalone repos, `--group` to filter apps, or `--skip-*` to skip steps. |
 | `dots doctor` | Check tools, validate manifests and scan tracked files in `configs/` and `rules/` for secrets. |
 
 **Review before publishing.** Both `save` and `sync` can stage the entire checkout, including unrelated files. For a local review, run `dots save --no-commit`, then `git status --short` and `git diff`. To preview writes without contacting the remote, use `--dry-run`. For example, `dots pull --dry-run --os darwin` previews macOS targets against the current checkout.
@@ -79,7 +80,7 @@ Run `dots status` and `dots diff` before choosing a direction. The diff shows lo
 
 - [dotfiles.yaml](manifests/dotfiles.yaml) maps Zed, Sublime Text, Alacritty, PowerShell and Windows Terminal. Missing optional files are skipped. A pull backs up replaced files in a sibling `.dot-backups/` directory and keeps five snapshots by default.
 - Zed settings merge the shared JSON, platform overlay and preserved local values, in that order. SSH connections, proxy, model and agent servers, prediction API, terminal shell and environment stay local. Keep credentials out of the checkout.
-- [rules.yaml](manifests/rules.yaml) defines `global`, `go`, `frontend`, `testing` and `desktop`. Edit [the header](rules/AGENTS.base.md), [rules](rules/) and [skills](skills/) here. The shared target writes to `~/.agents/`. Codex, Claude, agy and Zed are updated only when their config directories exist. A replaced global instruction file gets a one-time `.dot-bak` backup.
+- **Standalone `dots.rules` separation**: AI agent instructions (`AGENTS.base.md`), reusable `rules/*.md`, `skills/`, and `rules.yaml` live in their own repository (default `<workspace>/dots.rules`, see [examples/dots.rules/rules.example.yaml](examples/dots.rules/rules.example.yaml) or run `dots rules init`). The shared target writes to `~/.agents/`, and Codex, Claude, agy, and Zed are updated when their config directories exist. A replaced global instruction file gets a one-time `.dot-bak` backup.
 - [workspace.yaml](manifests/workspace.yaml) lists TheForest, seed and the optional dot checkout. By default the workspace is `D:\workspace` when available on Windows and `~/workspace` elsewhere.
 - **Private `dots.values` separation**: Keep sensitive data (Clash Verge Rev subscription URLs, private Zed `proxy`/`ssh_connections`, private files) in a separate private Git repository instead of `dot`. See [examples/dots.values/values.example.yaml](examples/dots.values/values.example.yaml) or run `dots values init` to create one. The bound repo URL is stored locally in `~/.config/dots/dot.yaml` and never committed to `dot`.
 

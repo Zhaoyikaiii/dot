@@ -27,6 +27,8 @@ func setup(t *testing.T) fixture {
 	t.Setenv("DOT_OS", "linux")
 	t.Setenv("DOT_DRY_RUN", "")
 	t.Setenv("DOT_VERBOSE", "")
+	t.Setenv("DOT_RULES_REPO", "")
+	t.Setenv("DOT_RULES_DIR", "")
 	t.Setenv("DOT_VALUES_REPO", "")
 	t.Setenv("DOT_VALUES_DIR", "")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(f.home, ".config"))
@@ -54,22 +56,6 @@ modules:
         mode: json-merge
         preserve_keys: [machine]
 `)
-	write(t, f.repo, "manifests/rules.yaml", `version: 1
-base_template: rules/base.md
-rules_dir: rules
-skills_dir: skills
-profiles:
-  global: {rules: [base.md]}
-  go: {rules: [go.md]}
-  testing: {rules: [testing.md]}
-global_targets:
-  - name: agent
-    agents_file: {default: "${HOME}/agent/AGENTS.md"}
-    rules_dir: {default: "${HOME}/agent/rules"}
-    skills_dir: {default: "${HOME}/agent/skills"}
-  - name: other
-    agents_file: {default: "${HOME}/other/AGENTS.md"}
-`)
 	write(t, f.repo, "manifests/apps.yaml", `version: 1
 apps:
   - name: demo
@@ -88,11 +74,41 @@ repos:
 `)
 	write(t, f.repo, "configs/aliases", "shared\n")
 	write(t, f.repo, "configs/settings.json", `{"theme":"dark"}`)
-	write(t, f.repo, "rules/base.md", "Base instructions\n")
-	write(t, f.repo, "rules/go.md", "Write Go\n")
-	write(t, f.repo, "rules/testing.md", "Test it\n")
-	write(t, f.repo, "skills/demo/SKILL.md", "Demo skill\n")
 	return f
+}
+
+func (f fixture) rulesDir() string { return filepath.Join(f.ws, "dots.rules") }
+
+func setupWithRules(t *testing.T) fixture {
+	t.Helper()
+	f := setup(t)
+	writeRules(t, f.rulesDir())
+	return f
+}
+
+func writeRules(t *testing.T, dir string) {
+	t.Helper()
+	write(t, dir, "rules.yaml", `version: 1
+base_template: AGENTS.base.md
+rules_dir: rules
+skills_dir: skills
+profiles:
+  global: {rules: [base.md]}
+  go: {rules: [go.md]}
+  testing: {rules: [testing.md]}
+global_targets:
+  - name: agent
+    agents_file: {default: "${HOME}/agent/AGENTS.md"}
+    rules_dir: {default: "${HOME}/agent/rules"}
+    skills_dir: {default: "${HOME}/agent/skills"}
+  - name: other
+    agents_file: {default: "${HOME}/other/AGENTS.md"}
+`)
+	write(t, dir, "AGENTS.base.md", "Base instructions\n")
+	write(t, dir, "rules/base.md", "Base instructions\n")
+	write(t, dir, "rules/go.md", "Write Go\n")
+	write(t, dir, "rules/testing.md", "Test it\n")
+	write(t, dir, "skills/demo/SKILL.md", "Demo skill\n")
 }
 
 func write(t *testing.T, dir, name, data string) {
@@ -193,9 +209,10 @@ func TestOutputFailure(t *testing.T) {
 }
 
 func TestStatusAndOverrides(t *testing.T) {
-	f := setup(t)
+	f := setupWithRules(t)
 	f.initGit(t)
 	t.Setenv("DOT_REPO", t.TempDir())
+	t.Setenv("DOT_RULES_DIR", f.rulesDir())
 	ws := filepath.Join(f.ws, "override")
 	write(t, ws, "tools/.git", "gitdir: elsewhere")
 	out, stderr, err := execute(t, "--repo", f.repo, "status", "--os", "darwin", "--workspace", ws, "--module", "shell", "-v")
@@ -211,7 +228,7 @@ func TestStatusAndOverrides(t *testing.T) {
 }
 
 func TestDiffPullSave(t *testing.T) {
-	f := setup(t)
+	f := setupWithRules(t)
 	f.initGit(t)
 	write(t, f.home, "aliases", "local\n")
 	diff := run(t, "diff", "--module", "shell")
@@ -249,7 +266,7 @@ func TestSaveBlocksSecrets(t *testing.T) {
 }
 
 func TestPullSelectionAndLocalCommit(t *testing.T) {
-	f := setup(t)
+	f := setupWithRules(t)
 	f.initGit(t)
 	run(t, "pull", "--skip-rules", "--module", "shell")
 	absent(t, filepath.Join(f.home, "agent"))
@@ -266,8 +283,10 @@ func TestPullSelectionAndLocalCommit(t *testing.T) {
 }
 
 func TestRules(t *testing.T) {
-	f := setup(t)
+	f := setupWithRules(t)
 	contains(t, run(t, "rules", "list"), "global", "go.md", "testing.md", "agent", "other")
+	contains(t, run(t, "rules", "status"), f.rulesDir(), "local only", "would change")
+	absent(t, f.home)
 	contains(t, run(t, "rules", "sync", "--target", "agent"), "changed")
 	contains(t, read(t, f.home, "agent/skills/demo/SKILL.md"), "Demo skill")
 	contains(t, read(t, f.home, "agent/rules/base.md"), "Base instructions")
@@ -288,6 +307,77 @@ func TestRules(t *testing.T) {
 	}
 }
 
+func TestRulesUnconfigured(t *testing.T) {
+	f := setup(t)
+	f.initGit(t)
+	contains(t, run(t, "rules", "status"), "not configured")
+	contains(t, run(t, "doctor"), "rules.yaml", "not configured", "Secret scan passed (2 files)")
+	for _, args := range [][]string{
+		{"rules", "list"}, {"rules", "pull"}, {"rules", "sync"}, {"rules", "save"},
+		{"rules", "apply", "--profile", "global"}, {"pull", "--only-rules"},
+	} {
+		if _, _, err := execute(t, args...); !errors.Is(err, errNoRules) {
+			t.Errorf("dots %v: got %v, want unconfigured rules error", args, err)
+		}
+	}
+	for _, args := range [][]string{
+		{"rules", "pull"}, {"pull"}, {"pull", "--only-rules"}, {"bootstrap", "--skip-apps"},
+	} {
+		out := run(t, append(args, "--rules-repo", "owner/dots.rules", "--dry-run")...)
+		contains(t, out, "Would clone dots.rules", f.rulesDir(), "Would sync")
+		absent(t, f.ws)
+		absent(t, f.home)
+	}
+	run(t, "bootstrap", "--skip-apps", "--skip-workspace")
+	contains(t, run(t, "sync", "--rules-repo", "owner/dots.rules", "--dry-run"), "Would clone dots.rules", "Would sync")
+	run(t, "pull")
+	run(t, "sync")
+	contains(t, run(t, "status"), "shell")
+	contains(t, read(t, f.home, "aliases"), "shared")
+	absent(t, f.rulesDir())
+	absent(t, filepath.Join(f.home, "agent"))
+}
+
+func TestRulesInitAndSave(t *testing.T) {
+	f := setup(t)
+	write(t, f.repo, "manifests/rules.yaml", "profiles: {legacy: {rules: []}}")
+	f.initGit(t)
+	contains(t, run(t, "rules", "list"), "legacy")
+	contains(t, run(t, "rules", "pull", "--rules-repo", "owner/dots.rules", "--dry-run"), "Would clone", f.rulesDir())
+	if _, _, err := execute(t, "rules", "save"); err == nil {
+		t.Fatal("allowed saving the shared checkout as dots.rules")
+	}
+	dir := f.rulesDir()
+	contains(t, run(t, "rules", "init", "--dry-run"), dir)
+	absent(t, dir)
+	contains(t, run(t, "rules", "init"), "rules.yaml", "AGENTS.base.md")
+	write(t, dir, "AGENTS.base.md", "Custom instructions\n")
+	run(t, "rules", "init")
+	contains(t, read(t, dir, "AGENTS.base.md"), "Custom instructions")
+	contains(t, run(t, "rules", "list"), "global", "agents-shared", "codex", "claude", "agy", "zed")
+	for _, flag := range []string{"--no-commit", "--dry-run"} {
+		run(t, "rules", "save", flag)
+		if got := git(t, dir, "diff", "--cached", "--name-only"); got != "" {
+			t.Fatalf("staged files with %s: %s", flag, got)
+		}
+	}
+	run(t, "rules", "save", "--no-push", "-m", "first rules")
+	for _, file := range []string{"AGENTS.base.md", "untracked file.txt"} {
+		write(t, dir, file, "password: "+"sensitive-test-data\n")
+	}
+	out, stderr, err := execute(t, "rules", "save")
+	if err == nil || strings.Contains(out+stderr+err.Error(), "sensitive-test-data") {
+		t.Fatalf("unexpected secret handling: %v", err)
+	}
+	contains(t, stderr, "AGENTS.base.md:1", "untracked file.txt:1", "secret detected", "[REDACTED]")
+	if git(t, dir, "log", "-1", "--format=%s") != "first rules" || git(t, dir, "diff", "--cached", "--name-only") != "" {
+		t.Fatal("staged or committed sensitive files")
+	}
+	if got := git(t, f.repo, "status", "--short"); got != "" {
+		t.Fatalf("modified dot: %s", got)
+	}
+}
+
 func TestAppsAndWorkspace(t *testing.T) {
 	f := setup(t)
 	out := run(t, "apps", "list", "--group", "core")
@@ -303,6 +393,9 @@ func TestAppsAndWorkspace(t *testing.T) {
 
 func TestBootstrap(t *testing.T) {
 	f := setup(t)
+	dir := t.TempDir()
+	writeRules(t, dir)
+	t.Setenv("DOT_RULES_DIR", dir)
 	out := run(t, "bootstrap", "--dry-run")
 	contains(t, out, "would-clone", "npm install", "shell/aliases", "agent")
 	absent(t, f.ws)
@@ -317,40 +410,56 @@ func TestBootstrap(t *testing.T) {
 }
 
 func TestDoctor(t *testing.T) {
-	f := setup(t)
+	f := setupWithRules(t)
 	f.initGit(t)
+	dir := f.rulesDir()
+	git(t, dir, "init")
+	git(t, dir, "add", ".")
 	out := run(t, "doctor")
 	contains(t, out, "linux", f.repo, f.ws, "git", "gh", "apt-get", "pacman",
-		"dotfiles.yaml", "rules.yaml", "apps.yaml", "workspace.yaml", "Secret scan passed (5 files)")
+		"dotfiles.yaml", "rules.yaml", "apps.yaml", "workspace.yaml", "Secret scan passed (7 files)")
 	write(t, f.repo, "configs/local.txt", "password: ignored-untracked\n")
-	write(t, f.repo, "rules/new file.md", "line one\npassword: do-not-echo\n")
-	git(t, f.repo, "add", "rules/new file.md")
+	write(t, dir, "rules/new file.md", "line one\npassword: {{SECRET_81uwy1zf}}")
+	git(t, dir, "add", "rules/new file.md")
+	write(t, dir, "AGENTS.base.md", "password: {{SECRET_81uwy1zf}}")
+	write(t, dir, "skills/demo/SKILL.md", "password: {{SECRET_81uwy1zf}}")
 	write(t, f.repo, "configs/aliases", "password: do-not-echo\n")
 	out, stderr, err := execute(t, "doctor")
 	if err == nil || strings.Contains(out+stderr+err.Error(), "do-not-echo") || strings.Contains(stderr, "local.txt") {
 		t.Fatalf("unexpected scan result: %v", err)
 	}
-	contains(t, stderr, "rules/new file.md:2", "configs/aliases:1", "secret detected", "[REDACTED]")
+	contains(t, stderr, "rules/new file.md:2", "configs/aliases:1", "AGENTS.base.md:1", "skills/demo/SKILL.md:1", "secret detected", "[REDACTED]")
 }
 
 func TestDoctorWithoutGit(t *testing.T) {
-	f := setup(t)
+	f := setupWithRules(t)
 	t.Setenv("DOT_WORKSPACE", "")
+	t.Setenv("DOT_RULES_DIR", f.rulesDir())
 	want := filepath.Join(f.home, "default")
 	contains(t, run(t, "doctor", "--os", "windows"), "winget", "scoop", "Secret scan passed", want)
 	contains(t, run(t, "workspace", "status", "--os", "windows"), want)
 	absent(t, want)
+	write(t, f.rulesDir(), "skills/demo/SKILL.md", "password: "+"sensitive-test-data\n")
+	write(t, f.rulesDir(), "rules.yaml", "profiles: [")
 	write(t, f.repo, "configs/extra", "password: do-not-echo\n")
 	write(t, f.repo, "manifests/apps.yaml", "apps: [")
 	_, stderr, err := execute(t, "doctor")
 	if err == nil {
 		t.Fatal("expected failed checks")
 	}
-	contains(t, stderr, "apps.yaml", "configs/extra:1", "secret detected")
+	contains(t, stderr, "apps.yaml", "rules.yaml", "configs/extra:1", "skills/demo/SKILL.md:1", "secret detected")
 }
 
 func TestSyncWithOrigin(t *testing.T) {
 	f := setup(t)
+	// Old checkouts still update their rules as part of the main pull.
+	write(t, f.repo, "manifests/rules.yaml", `base_template: rules/base.md
+profiles: {global: {rules: []}}
+global_targets:
+  - name: agent
+    agents_file: {default: "${HOME}/agent/AGENTS.md"}
+`)
+	write(t, f.repo, "rules/base.md", "Base instructions\n")
 	f.initGit(t)
 	dir := t.TempDir()
 	remote := filepath.Join(dir, "origin.git")
@@ -387,6 +496,15 @@ func TestSyncWithOrigin(t *testing.T) {
 		t.Fatalf("unexpected remote history: %q", got)
 	}
 	contains(t, git(t, remote, "show", "main:configs/aliases"), "local edit")
+
+	// A pull that migrates away from the in-tree manifest must still succeed.
+	git(t, other, "pull", "--rebase")
+	git(t, other, "rm", "manifests/rules.yaml")
+	git(t, other, "commit", "-m", "move rules out of dot")
+	git(t, other, "push", "origin", "main")
+	run(t, "pull")
+	absent(t, filepath.Join(f.repo, "manifests", "rules.yaml"))
+	contains(t, run(t, "rules", "status"), "not configured")
 }
 
 const valuesFixture = `version: 1
@@ -484,6 +602,7 @@ func TestValuesMissingAndSkip(t *testing.T) {
 	write(t, dir, "files/demo", "initial")
 	run(t, "bootstrap", "--no-git", "--skip-apps", "--skip-values", "--values-repo", "owner/repo")
 	run(t, "pull", "--no-git", "--skip-values")
+	writeRules(t, f.rulesDir())
 	run(t, "pull", "--no-git", "--only-rules")
 	absent(t, filepath.Join(f.home, ".config", "dots"))
 	absent(t, filepath.Join(f.home, "private-file"))
@@ -492,7 +611,7 @@ func TestValuesMissingAndSkip(t *testing.T) {
 }
 
 // Map a GitHub-style SSH remote to an isolated local Git server for this test.
-func valuesRemote(t *testing.T) (remote, seed, localURL string) {
+func checkoutRemote(t *testing.T, name string) (remote, seed, localURL string) {
 	t.Helper()
 	root := t.TempDir()
 	remote, seed = filepath.Join(root, "origin.git"), filepath.Join(root, "seed")
@@ -504,7 +623,71 @@ func valuesRemote(t *testing.T) (remote, seed, localURL string) {
 	t.Setenv("GIT_ALLOW_PROTOCOL", "ext:file")
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "url."+localURL+".insteadOf")
-	t.Setenv("GIT_CONFIG_VALUE_0", "git@github.com:owner/dots.values.git")
+	t.Setenv("GIT_CONFIG_VALUE_0", "git@github.com:owner/"+name+".git")
+	return remote, seed, localURL
+}
+
+func TestRulesGitIntegration(t *testing.T) {
+	f := setup(t)
+	remote, seed, localURL := checkoutRemote(t, "dots.rules")
+	run(t, "rules", "init", "--dir", seed)
+	git(t, seed, "branch", "-M", "main")
+	git(t, seed, "remote", "add", "origin", localURL)
+	writeRules(t, seed)
+	run(t, "rules", "save", "--rules-dir", seed, "-m", "initial rules")
+
+	// Only-rules must not require the main checkout to be a Git repository.
+	run(t, "pull", "--only-rules", "--rules-repo", "owner/dots.rules")
+	contains(t, read(t, f.rulesDir(), "AGENTS.base.md"), "Base instructions")
+	contains(t, read(t, f.home, "agent/AGENTS.md"), "Base instructions")
+	absent(t, filepath.Join(f.home, "aliases"))
+	f.initGit(t)
+	dir := filepath.Join(f.ws, "custom rules")
+	write(t, f.home, ".config/dots/dot.yaml", "values_repo: owner/dots.values\nvalues_dir: local-values\n")
+	args := []string{"bootstrap", "--skip-apps", "--skip-workspace", "--skip-values", "--rules-repo", "owner/dots.rules", "--rules-dir", dir}
+	run(t, append(args, "--skip-rules")...)
+	absent(t, dir)
+	if strings.Contains(read(t, f.home, ".config/dots/dot.yaml"), "rules_repo") {
+		t.Fatal("remembered a skipped checkout")
+	}
+	run(t, args...)
+	contains(t, read(t, f.home, ".config/dots/dot.yaml"), "git@github.com:owner/dots.rules.git", "custom rules", "owner/dots.values", "local-values")
+	contains(t, run(t, "rules", "status"), dir, "main", "clean", "git@github.com:owner/dots.rules.git", "synced")
+	contains(t, run(t, "status"), dir, "RULE TARGET")
+	write(t, seed, "AGENTS.base.md", "Updated upstream\n")
+	run(t, "rules", "save", "--rules-dir", seed, "-m", "updated rules")
+	for _, args := range [][]string{
+		{"rules", "sync"}, {"rules", "pull", "--no-git"}, {"rules", "pull", "--dry-run"},
+		{"pull", "--no-git", "--skip-values"}, {"sync", "--no-git", "--skip-values"},
+		{"sync", "--skip-rules", "--skip-values"}, {"pull", "--skip-rules", "--skip-values"},
+	} {
+		run(t, args...)
+		contains(t, read(t, f.home, "agent/AGENTS.md"), "Base instructions")
+		contains(t, read(t, dir, "AGENTS.base.md"), "Base instructions")
+	}
+	run(t, "rules", "pull", "--target", "agent")
+	contains(t, read(t, f.home, "agent/AGENTS.md"), "Updated upstream")
+	contains(t, read(t, f.home, "other/AGENTS.md"), "Base instructions")
+	for _, command := range []string{"pull", "sync"} {
+		write(t, seed, "skills/demo/SKILL.md", "Updated via "+command+"\n")
+		run(t, "rules", "save", "--rules-dir", seed, "-m", command)
+		run(t, command, "--skip-values")
+		contains(t, read(t, f.home, "agent/skills/demo/SKILL.md"), "Updated via "+command)
+	}
+	write(t, dir, "rules/go.md", "Local edit\n")
+	run(t, "rules", "save", "--no-push", "-m", "local rules")
+	if got := git(t, remote, "log", "-1", "--format=%s"); got != "sync" {
+		t.Fatalf("--no-push changed remote: %s", got)
+	}
+	run(t, "rules", "save")
+	contains(t, git(t, remote, "show", "main:rules/go.md"), "Local edit")
+	if git(t, f.repo, "status", "--short") != "" || git(t, f.repo, "log", "-1", "--format=%s") != "initial" {
+		t.Fatal("rules changed the shared repository")
+	}
+}
+
+func valuesRemote(t *testing.T) (remote, seed, localURL string) {
+	remote, seed, localURL = checkoutRemote(t, "dots.values")
 	run(t, "values", "init", "--dir", seed)
 	git(t, seed, "branch", "-M", "main")
 	git(t, seed, "remote", "add", "origin", localURL)
