@@ -49,6 +49,7 @@ Windows 脚本会将安装目录加入用户和当前进程的 PATH。Unix 脚�
 - `network`：`clash-verge-rev`（订阅自动由 `dots.values` 注入）
 - `editors`：`zed`、`obsidian`、`sublime`
 - `browsers`：`chrome`
+- `daily`：`wetype`（微信输入法）、`wechat`（微信 4.x）、`spotify`
 - `agents`：`codex`、`agy`、`magpie`、`herdr`、`hc-zed`
 
 安装前建议先查看 [apps.yaml](manifests/apps.yaml)，其中部分工具会调用官方安装脚本（`uv`、`rustup`、`just`、`zed`、`agy`、`herdr`）。Windows 使用 WinGet，macOS 使用 Homebrew，Linux 默认面向 Debian/Ubuntu（GUI 应用需启用 Sublime Text APT 源和 Flathub）。无桌面环境（如 Linux 开发机）可直接执行 `dots bootstrap --group core,toolchains,lsp,linters`。如新装工具链更新了 PATH，重新打开终端后再次执行 `dots apps install` 即可。
@@ -69,7 +70,7 @@ Windows 脚本会将安装目录加入用户和当前进程的 PATH。Unix 脚�
 | `dots rules apply --profile go --dir ../seed` | 从 `dots.rules` 复制项目规则，并更新该项目 `AGENTS.md` 中由工具维护的区块。 |
 | `dots values init` / `dots values status` | 初始化私有 `dots.values` 仓库模板，或查看已配置的 Clash 订阅（URL 自动脱敏）与私有覆盖项。 |
 | `dots values pull` / `dots values apply` / `dots values save` | 拉取私有 `dots.values` 并写入 Clash Verge Rev 订阅（`profiles.yaml`）与 `zed_local`，或提交推送私有配置变更。 |
-| `dots apps list` / `dots apps install --group toolchains,lsp,linters` | 查看安装状态或按组安装（`core`、`toolchains`、`lsp`、`linters`、`fonts`、`network`、`editors`、`browsers`、`agents`）。用 `--only` 指定单个软件。 |
+| `dots apps list` / `dots apps install --group toolchains,lsp,linters` | 查看安装状态或按组安装（`core`、`toolchains`、`lsp`、`linters`、`fonts`、`network`、`editors`、`browsers`、`daily`、`agents`）。用 `--only` 指定单个软件。 |
 | `dots workspace status` / `dots workspace init` | 查看或克隆缺失的仓库。已克隆的仓库保持原样。 |
 | `dots bootstrap` | 执行初始化。可用 `--rules-repo` / `--values-repo` 绑定独立仓库，`--group` 筛选安装组，或 `--skip-*` 跳过步骤。 |
 | `dots doctor` | 检查工具和清单，并扫描 `configs/` 和 `rules/` 中由 Git 跟踪的文件是否包含敏感信息。 |

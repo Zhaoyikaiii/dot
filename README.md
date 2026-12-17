@@ -49,6 +49,7 @@ Windows adds the binary directory to the user and current process PATH. On Unix,
 - `network`: `clash-verge-rev` (subscriptions automatically provisioned from `dots.values`)
 - `editors`: `zed`, `obsidian`, `sublime`
 - `browsers`: `chrome`
+- `daily`: `wetype` (WeType / 微信输入法), `wechat` (WeChat 4.x), `spotify`
 - `agents`: `codex`, `agy`, `magpie`, `herdr`, `hc-zed`
 
 Review [apps.yaml](manifests/apps.yaml) before installing; some entries run vendor scripts (`uv`, `rustup`, `just`, `zed`, `agy`, `herdr`). Windows uses WinGet and macOS uses Homebrew. Linux targets Debian/Ubuntu with `sudo`, APT, Bash, and curl (configure Sublime Text APT repo and Flathub for GUI apps). For headless servers or CLI-only setups, run `dots bootstrap --group core,toolchains,lsp,linters`. If a toolchain updates `PATH`, open a new terminal and rerun `dots apps install`.
@@ -69,7 +70,7 @@ Run `dots status` and `dots diff` before choosing a direction. The diff shows lo
 | `dots rules apply --profile go --dir ../seed` | Copy project rules from `dots.rules` and update the managed block in the project's `AGENTS.md`. |
 | `dots values init` / `dots values status` | Scaffold a private `dots.values` repo or inspect configured Clash subscriptions (URLs masked) and private overlays. |
 | `dots values pull` / `dots values apply` / `dots values save` | Sync private `dots.values` over Git, provision Clash Verge Rev `profiles.yaml` + subscriptions & `zed_local`, or commit & push private edits. |
-| `dots apps list` / `dots apps install --group toolchains,lsp,linters` | Check installed apps or install selected groups (`core`, `toolchains`, `lsp`, `linters`, `fonts`, `network`, `editors`, `browsers`, `agents`). Use `--only` for specific apps. |
+| `dots apps list` / `dots apps install --group toolchains,lsp,linters` | Check installed apps or install selected groups (`core`, `toolchains`, `lsp`, `linters`, `fonts`, `network`, `editors`, `browsers`, `daily`, `agents`). Use `--only` for specific apps. |
 | `dots workspace status` / `dots workspace init` | Check or clone missing repositories. Existing clones stay in place. |
 | `dots bootstrap` | Run setup. Pass `--rules-repo` / `--values-repo` to bind standalone repos, `--group` to filter apps, or `--skip-*` to skip steps. |
 | `dots doctor` | Check tools, validate manifests and scan tracked files in `configs/` and `rules/` for secrets. |

@@ -401,6 +401,61 @@ apps:
       darwin: { manager: brew-cask, package: google-chrome }
       linux: { manager: cmd, command: "flatpak install --user -y flathub com.google.Chrome" }
 
+  # --- Daily apps (Input method, Messaging, Music) ---
+  - name: wetype
+    group: daily
+    description: WeType (微信输入法)
+    check_paths:
+      windows:
+        - "C:/Program Files/Tencent/WeType"
+        - "C:/Program Files (x86)/Tencent/WeType"
+      darwin:
+        - "/Library/Input Methods/WeType.app"
+        - "${HOME}/Library/Input Methods/WeType.app"
+    install:
+      windows: { manager: winget, package: Tencent.WeType }
+      darwin: { manager: brew-cask, package: wetype }
+
+  - name: wechat
+    group: daily
+    description: WeChat (微信 4.x Universal)
+    check_cmd: wechat
+    check_paths:
+      windows:
+        - "C:/Program Files/Tencent/Weixin/Weixin.exe"
+        - "C:/Program Files/Tencent/WeChat/WeChat.exe"
+        - "C:/Program Files (x86)/Tencent/WeChat/WeChat.exe"
+      darwin:
+        - "/Applications/WeChat.app"
+        - "${HOME}/Applications/WeChat.app"
+      linux:
+        - "/usr/bin/wechat"
+        - "${HOME}/.local/share/flatpak/app/com.tencent.WeChat"
+        - "/var/lib/flatpak/app/com.tencent.WeChat"
+    install:
+      windows: { manager: winget, package: Tencent.WeChat.Universal }
+      darwin: { manager: brew-cask, package: wechat }
+      linux: { manager: cmd, command: "flatpak install --user -y flathub com.tencent.WeChat" }
+
+  - name: spotify
+    group: daily
+    description: Spotify music client
+    check_cmd: spotify
+    check_paths:
+      windows:
+        - "${APPDATA}/Spotify/Spotify.exe"
+        - "${LOCALAPPDATA}/Microsoft/WindowsApps/Spotify.exe"
+      darwin:
+        - "/Applications/Spotify.app"
+        - "${HOME}/Applications/Spotify.app"
+      linux:
+        - "${HOME}/.local/share/flatpak/app/com.spotify.Client"
+        - "/var/lib/flatpak/app/com.spotify.Client"
+    install:
+      windows: { manager: winget, package: Spotify.Spotify }
+      darwin: { manager: brew-cask, package: spotify }
+      linux: { manager: cmd, command: "flatpak install --user -y flathub com.spotify.Client" }
+
   # --- AI Agents & dev orchestration ---
   - name: codex
     group: agents
