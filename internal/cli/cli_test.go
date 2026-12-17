@@ -3,13 +3,20 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
+
+	"github.com/Zhaoyikaiii/dot/internal/netproxy"
 )
 
 type fixture struct {
@@ -407,6 +414,213 @@ func TestBootstrap(t *testing.T) {
 	absent(t, filepath.Join(f.ws, "project"))
 	absent(t, filepath.Join(f.home, "agent"))
 	contains(t, read(t, f.home, "aliases"), "shared")
+}
+
+func isolateProxy(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"} {
+		t.Setenv(key, "")
+	}
+	ports := netproxy.LocalPorts
+	t.Cleanup(func() { netproxy.LocalPorts = ports })
+	netproxy.LocalPorts = []int{}
+}
+
+func localProxy(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodConnect || r.Host != "github.com:443" {
+			t.Errorf("unexpected proxy request: %s %s", r.Method, r.Host)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+	netproxy.LocalPorts = []int{server.Listener.Addr().(*net.TCPAddr).Port}
+	return server.URL
+}
+
+// The manifest deliberately lists the second app first. Both commands run
+// locally and report the environment inherited by the installer.
+func setupClash(t *testing.T) fixture {
+	t.Helper()
+	f := setup(t)
+	isolateProxy(t)
+	goos := "linux"
+	first := `echo "install-clash=$HTTPS_PROXY"; touch "$DOT_REPO/clash-installed"`
+	second := `echo "install-editor=$HTTPS_PROXY|$ALL_PROXY"`
+	if runtime.GOOS == "windows" {
+		goos = "windows"
+		first = `Write-Output "install-clash=$env:HTTPS_PROXY"; New-Item -ItemType File -Path (Join-Path $env:DOT_REPO clash-installed) | Out-Null`
+		second = `Write-Output "install-editor=$env:HTTPS_PROXY|$env:ALL_PROXY"`
+	}
+	t.Setenv("DOT_OS", goos)
+	t.Setenv("APPDATA", os.Getenv("XDG_DATA_HOME"))
+	write(t, f.repo, "manifests/apps.yaml", fmt.Sprintf(`version: 1
+apps:
+  - name: editor
+    group: editors
+    install: {%[1]s: {manager: cmd, command: %[2]q}}
+  - name: clash-verge-rev
+    group: network
+    check_paths: {%[1]s: ["${REPO}/clash-installed"]}
+    install: {%[1]s: {manager: cmd, command: %[3]q}}
+`, goos, second, first))
+	return f
+}
+
+func TestBootstrapProxyPreview(t *testing.T) {
+	f := setupClash(t)
+	t.Setenv("HTTPS_PROXY", "http://original:8080")
+	out := run(t, "bootstrap", "--dry-run", "--proxy", "http://172.20.10.1:1082", "--values-repo", "owner/dots.values")
+	contains(t, out, "Phase 1 (proxy): would install clash-verge-rev, provision dots.values Clash subscriptions, then pause for Wi-Fi switch",
+		"Phase 2", "install-editor", "would-clone", "shell/aliases", "Would clone dots.values", "Would apply dots.values")
+	if strings.Contains(out, "Press Enter") || netproxy.FromEnv() != "http://original:8080" {
+		t.Fatal("preview prompted or modified the environment")
+	}
+	for _, args := range [][]string{{"--skip-apps"}, {"--group", "editors"}, {"--os", "darwin"}} {
+		if got := run(t, append([]string{"bootstrap", "--dry-run"}, args...)...); strings.Contains(got, "Phase 1") {
+			t.Errorf("unexpected handover for %v: %s", args, got)
+		}
+	}
+	absent(t, f.ws)
+	absent(t, f.home)
+	absent(t, filepath.Join(f.repo, "clash-installed"))
+	write(t, f.repo, "clash-installed", "")
+	out = run(t, "bootstrap", "--no-git", "--group", "network", "--proxy", "http://ignored:1082")
+	contains(t, out, "already installed")
+	if strings.Contains(out, "Press Enter") || netproxy.FromEnv() != "http://original:8080" {
+		t.Fatal("installed Clash caused a handover")
+	}
+}
+
+func TestBootstrapProxyHandover(t *testing.T) {
+	const phone = "http://172.20.10.1:1082"
+	for _, tc := range []struct {
+		name, input string
+		noPause     bool
+		skip        bool
+	}{
+		{name: "enter", input: "\n"},
+		{name: "skip", input: "skip\n", skip: true},
+		{name: "automation", input: "skip\n", noPause: true},
+		{name: "EOF"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setupClash(t)
+			local := localProxy(t)
+			t.Setenv("ALL_PROXY", phone)
+			t.Setenv("HTTPS_PROXY", "http://overridden:8080")
+			var downloads atomic.Int32
+			sub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				downloads.Add(1)
+				_, _ = io.WriteString(w, "proxies: []\n")
+			}))
+			defer sub.Close()
+			dir := t.TempDir()
+			write(t, dir, "values.yaml", "clash:\n  subscriptions:\n    - {name: Demo, id: main, url: "+sub.URL+"}\n")
+			args := []string{"bootstrap", "--no-git", "--group", "network,editors", "--values-repo", "owner/dots.values", "--values-dir", dir}
+			if tc.noPause {
+				t.Setenv("HTTPS_PROXY", phone)
+				args = append(args, "--no-proxy-pause", "--no-fetch")
+			} else {
+				args = append(args, "--proxy", phone)
+			}
+			cmd := NewRootCmd()
+			cmd.SetArgs(args)
+			cmd.SetIn(strings.NewReader(tc.input))
+			var out, stderr bytes.Buffer
+			cmd.SetOut(&out)
+			cmd.SetErr(&stderr)
+			if err := cmd.ExecuteContext(t.Context()); err != nil {
+				t.Fatalf("%v\n%s%s", err, out.String(), stderr.String())
+			}
+			got := out.String()
+			if tc.skip {
+				local = ""
+				if strings.Contains(got, "Using local proxy:") {
+					t.Fatal("skip still selected a proxy")
+				}
+			} else {
+				contains(t, got, "Using local proxy: "+local)
+			}
+			if netproxy.FromEnv() != local || os.Getenv("ALL_PROXY") != "" || strings.Count(got, "install-clash=") != 1 {
+				t.Fatalf("wrong proxy or repeated install:\n%s", got)
+			}
+			steps := []string{"install-clash=" + phone, "configured"}
+			if tc.noPause {
+				if strings.Contains(got, "Press Enter") {
+					t.Fatal("prompted with --no-proxy-pause")
+				}
+			} else {
+				steps = append(steps, "Phase 1 Complete", "Disconnect from your phone hotspot", "System Proxy or TUN", "Press Enter")
+			}
+			steps = append(steps, "Workspace:", "install-editor="+local+"|", "already installed", "shell/aliases")
+			rest := got
+			for _, step := range steps {
+				var found bool
+				_, rest, found = strings.Cut(rest, step)
+				if !found {
+					t.Fatalf("missing or out of order step %q:\n%s", step, got)
+				}
+			}
+			base := filepath.Join(os.Getenv("XDG_DATA_HOME"), "io.github.clash-verge-rev.clash-verge-rev")
+			contains(t, read(t, base, "profiles.yaml"), "R_dots_main")
+			profile := read(t, base, "profiles/R_dots_main.yaml")
+			if tc.noPause {
+				contains(t, profile, "Subscription will refresh")
+				if downloads.Load() != 0 {
+					t.Error("downloaded despite --no-fetch")
+				}
+			} else if downloads.Load() != 1 || profile != "proxies: []\n" {
+				t.Fatalf("expected one subscription download, got %d", downloads.Load())
+			}
+			contains(t, read(t, f.home, ".config/dots/dot.yaml"), "git@github.com:owner/dots.values.git")
+		})
+	}
+}
+
+func TestBootstrapNonInteractiveProxy(t *testing.T) {
+	isolateProxy(t)
+	local := localProxy(t)
+	t.Setenv("HTTPS_PROXY", "http://172.20.10.1:1082")
+	input, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = input.Close() }()
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	e := appEnv{ctx: t.Context(), commandRunner: commandRunner{input, &out, io.Discard}}
+	if err := e.handoverProxy(false); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "Press Enter") || netproxy.FromEnv() != local {
+		t.Fatal(out.String())
+	}
+}
+
+func TestDoctorProxy(t *testing.T) {
+	setup(t)
+	isolateProxy(t)
+	check := func(want string) {
+		t.Helper()
+		out := run(t, "doctor")
+		for line := range strings.Lines(out) {
+			if strings.HasPrefix(line, "Proxy ") {
+				if strings.Join(strings.Fields(line), " ") != "Proxy "+want {
+					t.Errorf("unexpected proxy line %q", line)
+				}
+				return
+			}
+		}
+		t.Fatal("missing proxy line")
+	}
+	check("direct")
+	check(localProxy(t) + " (local)")
+	t.Setenv("HTTPS_PROXY", "http://user:password@172.20.10.1:1082/path?key=secret")
+	check("http://172.20.10.1:1082 (env)")
 }
 
 func TestDoctor(t *testing.T) {

@@ -8,10 +8,12 @@
 
 Run one command on a fresh Windows, macOS, or Linux machine. The bootstrap script automatically:
 
-1. Installs missing `git`, `just`, and `go` prerequisites via WinGet (Windows), Homebrew (macOS), or `apt`/`pacman`/`dnf` (Linux).
+1. Auto-detects a local, phone-hotspot gateway, or LAN HTTP proxy if GitHub is not directly reachable, and installs missing `git`, `just`, and `go` prerequisites via WinGet (Windows), Homebrew (macOS), or `apt`/`pacman`/`dnf` (Linux).
 2. Prompts for your standalone `dots.rules` (default `git@github.com:Zhaoyikaiii/dots.rules.git`) and private `dots.values` (default `git@github.com:Zhaoyikaiii/dots.values.git`) Git URLs — press Enter to accept defaults, or type `skip`. Set `DOT_RULES_REPO` / `DOT_VALUES_REPO` to override non-interactively.
 3. Verifies GitHub SSH authentication (`ssh -T git@github.com`). On a new machine without a key, it generates `~/.ssh/id_ed25519`, copies the public key to your clipboard, and waits while you paste it at `https://github.com/settings/ssh/new`.
-4. Clones `dot`, compiles and installs `dots`, and runs `dots bootstrap` end-to-end.
+4. Clones `dot`, compiles and installs `dots`, and runs `dots bootstrap` in two phases:
+   - **Phase 1 (Proxy Handover)**: When Clash Verge Rev is not installed yet, installs `clash-verge-rev` first, provisions Clash subscriptions from `dots.values`, and pauses so you can disconnect from your phone hotspot, switch to normal PC Wi-Fi, and turn on Clash Verge Rev (use `--no-proxy-pause` for unattended runs).
+   - **Phase 2 (Full Setup)**: Clears any temporary phone proxy, switches to local Clash proxy / TUN, and installs all remaining apps, workspace repos, dotfiles, and rules.
 
 **Windows · PowerShell**
 
@@ -41,14 +43,15 @@ Windows adds the binary directory to the user and current process PATH. On Unix,
 
 [apps.yaml](manifests/apps.yaml) organizes workstation software into dependency-ordered groups:
 
-- `core`: `git`, `gh`, `just`, `ripgrep`, `fd`, `fzf`, `starship`, `git-cliff`, `prek`
+- `core`: `git`, `gh`, `just`, `ripgrep`, `fd`, `fzf`, `starship`, `jq`, `pwsh` (Windows), `git-cliff`, `prek`
 - `toolchains`: `go`, `node`, `pnpm`, `python`, `uv`, `rustup`, `docker`
 - `lsp`: `gopls`, `rust-analyzer`, `basedpyright`, `typescript-language-server`
 - `linters`: `golangci-lint`, `ruff`, `clippy`, `rustfmt`, `biome`, `eslint`
 - `fonts`: `jetbrains-mono-nerd-font` (per-user install on Windows without UAC, Homebrew cask on macOS, `~/.local/share/fonts` + `fc-cache` on Linux)
 - `network`: `clash-verge-rev` (subscriptions automatically provisioned from `dots.values`), `tailscale`
-- `editors`: `zed`, `obsidian`, `sublime`
-- `browsers`: `chrome`
+- `security`: `1password`, `1password-cli` (`op`)
+- `editors`: `zed`, `obsidian`, `sublime`, `alacritty`
+- `browsers`: `chrome`, `1password-chrome-ext` (auto-registers the 1Password Chrome extension without admin privileges)
 - `daily`: `wetype` (WeType / 微信输入法), `wechat` (WeChat 4.x), `spotify`
 - `agents`: `codex`, `agy`, `magpie`, `herdr`, `hc-zed`
 

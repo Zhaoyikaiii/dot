@@ -4,16 +4,19 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/Zhaoyikaiii/dot/internal/apps"
 	"github.com/Zhaoyikaiii/dot/internal/config"
+	"github.com/Zhaoyikaiii/dot/internal/netproxy"
 	"github.com/Zhaoyikaiii/dot/internal/rules"
 	"github.com/Zhaoyikaiii/dot/internal/secret"
 	"github.com/Zhaoyikaiii/dot/internal/workspace"
@@ -23,6 +26,13 @@ func newDoctorCmd() *cobra.Command {
 	return newCommand("doctor", "Check tools, manifests and tracked files for secrets", func(e *appEnv) error {
 		w := e.table()
 		w.row("OS\t%s\nRepo\t%s", e.OS, e.RepoDir)
+		if proxy := netproxy.FromEnv(); proxy != "" {
+			w.row("Proxy\t%s (env)", proxyAddress(proxy))
+		} else if cand, ok := netproxy.DiscoverLocal(e.ctx, netproxy.ProbeOptions{Timeout: 100 * time.Millisecond}); ok {
+			w.row("Proxy\t%s (local)", cand.URL)
+		} else {
+			w.row("Proxy\tdirect")
+		}
 		managers := map[string][]string{
 			"windows": {"winget", "scoop"},
 			"darwin":  {"brew"},
@@ -37,6 +47,21 @@ func newDoctorCmd() *cobra.Command {
 		}
 		return errors.Join(w.flush(), e.checkManifests(), e.scanSecrets())
 	})
+}
+
+// Diagnostics can be shared. Omit credentials and any sensitive URL path.
+func proxyAddress(raw string) string {
+	if !strings.Contains(raw, "://") {
+		raw = "//" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return "***"
+	}
+	if u.Scheme == "" {
+		return u.Host
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 func (e *appEnv) checkManifests() error {

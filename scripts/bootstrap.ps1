@@ -21,6 +21,47 @@
         $env:Path = $unique -join ';'
     }
 
+    function Test-TcpPort {
+        param([string]$HostAddr, [int]$Port, [int]$TimeoutMs = 300)
+        $client = [System.Net.Sockets.TcpClient]::new()
+        try {
+            $task = $client.ConnectAsync($HostAddr, $Port)
+            return $task.Wait($TimeoutMs) -and $client.Connected
+        } catch {
+            return $false
+        } finally {
+            $client.Dispose()
+        }
+    }
+
+    function Ensure-BootstrapProxy {
+        if ($env:HTTPS_PROXY -or $env:HTTP_PROXY) { return }
+        try {
+            $null = Invoke-WebRequest -UseBasicParsing -Method Head -Uri 'https://github.com' -TimeoutSec 3
+            return
+        } catch {}
+
+        $hosts = [System.Collections.Generic.List[string]]::new()
+        $hosts.Add('127.0.0.1')
+        try {
+            $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+                Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1 -ExpandProperty NextHop)
+            if ($gw -and $gw -ne '0.0.0.0' -and -not $hosts.Contains($gw)) { $hosts.Add($gw) }
+        } catch {}
+
+        foreach ($h in $hosts) {
+            foreach ($p in 7897, 7890, 1082, 6152, 10808, 10809) {
+                if (Test-TcpPort -HostAddr $h -Port $p) {
+                    $url = "http://${h}:${p}"
+                    $env:HTTP_PROXY = $url
+                    $env:HTTPS_PROXY = $url
+                    Write-Host "Detected proxy: $url"
+                    return
+                }
+            }
+        }
+    }
+
     function Ensure-Prereq {
         param([string]$Command, [string]$WingetId)
         if (Get-Command $Command -CommandType Application -ErrorAction SilentlyContinue) {
@@ -126,6 +167,7 @@
     }
 
     Sync-ProcessPath
+    Ensure-BootstrapProxy
     Ensure-Prereq -Command 'git' -WingetId 'Git.Git'
     Ensure-Prereq -Command 'just' -WingetId 'Casey.Just'
     Ensure-Prereq -Command 'go' -WingetId 'GoLang.Go'
@@ -158,9 +200,11 @@
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     $PreviousCGO = $env:CGO_ENABLED
     $PreviousRepo = $env:DOT_REPO
+    $PreviousGoProxy = $env:GOPROXY
     Push-Location -LiteralPath $DotDir
     try {
         $env:CGO_ENABLED = '0'
+        if (-not $env:GOPROXY) { $env:GOPROXY = 'https://proxy.golang.org,https://goproxy.cn,direct' }
         go build -o "$InstallDir\dots.exe" ./cmd/dots
         if ($LASTEXITCODE -ne 0) { throw 'Failed to build dots.exe.' }
         $env:CGO_ENABLED = $PreviousCGO
@@ -193,6 +237,7 @@
     } finally {
         $env:CGO_ENABLED = $PreviousCGO
         $env:DOT_REPO = $PreviousRepo
+        $env:GOPROXY = $PreviousGoProxy
         Pop-Location
     }
 }

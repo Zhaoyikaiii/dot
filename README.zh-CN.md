@@ -8,10 +8,12 @@
 
 在全新的 Windows / macOS / Linux 机器上只需执行一条命令，引导脚本会自动完成：
 
-1. 自动补齐缺失的 `git`、`just`、`go`（Windows 用 WinGet，macOS 用 Homebrew，Linux 用 `apt`/`pacman`/`dnf` + `just` 官方脚本）。
+1. 自动探测本机、手机热点网关或局域网代理（若无法直连 GitHub），并补齐缺失的 `git`、`just`、`go`（Windows 用 WinGet，macOS 用 Homebrew，Linux 用 `apt`/`pacman`/`dnf` + `just` 官方脚本）。
 2. 提示确认独立的 `dots.rules`（默认 `git@github.com:Zhaoyikaiii/dots.rules.git`）与私有 `dots.values`（默认 `git@github.com:Zhaoyikaiii/dots.values.git`）仓库地址——直接按回车采用默认值，输入 `skip` 可跳过（非交互环境可设 `DOT_RULES_REPO` / `DOT_VALUES_REPO`）。
 3. 自动检测 GitHub SSH 认证（`ssh -T git@github.com`）；如果新机器还没有密钥，会自动生成 `~/.ssh/id_ed25519`、复制公钥到剪贴板，并在终端等你粘到 `https://github.com/settings/ssh/new` 后按回车继续。
-4. 克隆 `dot`、编译安装 `dots`，并执行完整 `dots bootstrap`。
+4. 克隆 `dot`、编译安装 `dots`，分两步执行 `dots bootstrap`：
+   - **第一步（代理交接）**：若尚未安装 Clash Verge Rev，会最先安装 `clash-verge-rev` 并从 `dots.values` 写入订阅，然后暂停提示你**断开手机热点、切回电脑正常 Wi-Fi 并开启 Clash Verge Rev**（无人值守可加 `--no-proxy-pause`）。
+   - **第二步（全速安装）**：按回车后自动清理临时手机代理、切换到本机 Clash 代理 / TUN，全速完成剩余全部软件、工作区、dotfiles 与规则同步。
 
 **Windows · PowerShell**
 
@@ -41,14 +43,15 @@ Windows 脚本会将安装目录加入用户和当前进程的 PATH。Unix 脚�
 
 [apps.yaml](manifests/apps.yaml) 按依赖顺序划分了 7 个软件组，覆盖开箱即用的多语言开发环境：
 
-- `core`：`git`、`gh`、`just`、`ripgrep`、`fd`、`fzf`、`starship`、`git-cliff`、`prek`
+- `core`：`git`、`gh`、`just`、`ripgrep`、`fd`、`fzf`、`starship`、`jq`、`pwsh`（Windows）、`git-cliff`、`prek`
 - `toolchains`：`go`、`node`、`pnpm`、`python`、`uv`、`rustup`、`docker`
 - `lsp`：`gopls`、`rust-analyzer`、`basedpyright`、`typescript-language-server`
 - `linters`：`golangci-lint`、`ruff`、`clippy`、`rustfmt`、`biome`、`eslint`
 - `fonts`：`jetbrains-mono-nerd-font`（Windows 走用户级字体目录与注册表免管理员权限，macOS 走 Homebrew Cask，Linux 写入 `~/.local/share/fonts` 并刷新 `fc-cache`）
 - `network`：`clash-verge-rev`（订阅自动由 `dots.values` 注入）、`tailscale`
-- `editors`：`zed`、`obsidian`、`sublime`
-- `browsers`：`chrome`
+- `security`：`1password`、`1password-cli`（`op`）
+- `editors`：`zed`、`obsidian`、`sublime`、`alacritty`
+- `browsers`：`chrome`、`1password-chrome-ext`（免管理员自动预注册 1Password Chrome 插件）
 - `daily`：`wetype`（微信输入法）、`wechat`（微信 4.x）、`spotify`
 - `agents`：`codex`、`agy`、`magpie`、`herdr`、`hc-zed`
 

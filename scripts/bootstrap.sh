@@ -10,6 +10,39 @@ add_path_if_exists() {
     fi
 }
 
+default_gateway() {
+    if [ "$(uname -s)" = "Darwin" ] && command -v route >/dev/null 2>&1; then
+        route -n get default 2>/dev/null | awk '/gateway:/{print $2; exit}'
+    elif command -v ip >/dev/null 2>&1; then
+        ip route show default 2>/dev/null | awk '/default/{print $3; exit}'
+    fi
+}
+
+ensure_bootstrap_proxy() {
+    if [ -n "${HTTPS_PROXY:-${https_proxy:-${HTTP_PROXY:-${http_proxy:-}}}}" ]; then
+        return 0
+    fi
+    if command -v curl >/dev/null 2>&1 && curl -fsSI --max-time 3 https://github.com >/dev/null 2>&1; then
+        return 0
+    fi
+    gw=$(default_gateway || true)
+    for host in 127.0.0.1 $gw; do
+        [ -n "$host" ] || continue
+        for port in 7897 7890 1082 6152 10808 10809; do
+            if command -v nc >/dev/null 2>&1 && nc -z -w 1 "$host" "$port" >/dev/null 2>&1; then
+                url="http://${host}:${port}"
+                HTTP_PROXY="$url"
+                HTTPS_PROXY="$url"
+                http_proxy="$url"
+                https_proxy="$url"
+                export HTTP_PROXY HTTPS_PROXY http_proxy https_proxy
+                printf 'Detected proxy: %s\n' "$url"
+                return 0
+            fi
+        done
+    done
+}
+
 install_pkg() {
     tool=$1
     brew_pkg=$2
@@ -179,6 +212,7 @@ main() {
     add_path_if_exists "$HOME/go/bin"
     export PATH
 
+    ensure_bootstrap_proxy
     install_pkg git git git git git
     ensure_just
     install_pkg go go golang-go go golang
@@ -204,7 +238,7 @@ main() {
     mkdir -p "$DOT_BIN_DIR"
     DOT_BIN_DIR=$(CDPATH='' cd "$DOT_BIN_DIR" && pwd)
     CDPATH='' cd "$DOT_DIR"
-    CGO_ENABLED=0 go build -o "${DOT_BIN_DIR}/dots" ./cmd/dots
+    CGO_ENABLED=0 GOPROXY="${GOPROXY:-https://proxy.golang.org,https://goproxy.cn,direct}" go build -o "${DOT_BIN_DIR}/dots" ./cmd/dots
     printf 'Installed %s/dots\n' "$DOT_BIN_DIR"
     case ":${PATH}:" in
         *":$DOT_BIN_DIR:"*) ;;

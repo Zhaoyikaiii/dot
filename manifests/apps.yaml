@@ -74,6 +74,24 @@ apps:
         manager: cmd
         command: 'mkdir -p "$HOME/.local/bin" && curl -sS https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin"'
 
+  - name: jq
+    group: core
+    description: Command-line JSON processor
+    check_cmd: jq
+    install:
+      windows: { manager: winget, package: jqlang.jq }
+      darwin: { manager: brew, package: jq }
+      linux: { manager: apt, package: jq }
+
+  - name: pwsh
+    group: core
+    description: PowerShell 7
+    check_cmd: pwsh
+    check_paths:
+      windows: ["C:/Program Files/PowerShell/7/pwsh.exe"]
+    install:
+      windows: { manager: winget, package: Microsoft.PowerShell }
+
   - name: git-cliff
     group: core
     description: Conventional Commit changelog generator
@@ -378,6 +396,36 @@ apps:
         manager: cmd
         command: 'curl -fsSL https://tailscale.com/install.sh | sh'
 
+  # --- Security & Password Manager ---
+  - name: 1password
+    group: security
+    description: 1Password desktop app (unlocks SSH Agent and browser autofill)
+    check_cmd: 1password
+    check_paths:
+      windows:
+        - "${LOCALAPPDATA}/1Password/app/8/1Password.exe"
+      darwin:
+        - "/Applications/1Password.app"
+        - "${HOME}/Applications/1Password.app"
+      linux:
+        - "/usr/bin/1password"
+        - "/opt/1Password/1password"
+    install:
+      windows: { manager: winget, package: AgileBits.1Password }
+      darwin: { manager: brew-cask, package: 1password }
+      linux:
+        manager: cmd
+        command: 'set -eu; curl -sS https://downloads.1password.com/linux/keys/1password.asc | sudo gpg --dearmor --yes --output /usr/share/keyrings/1password-archive-keyring.gpg; echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/1password-archive-keyring.gpg] https://downloads.1password.com/linux/debian/$(dpkg --print-architecture) stable main" | sudo tee /etc/apt/sources.list.d/1password.list >/dev/null; sudo apt-get update && sudo apt-get install -y 1password'
+
+  - name: 1password-cli
+    group: security
+    description: 1Password CLI (op)
+    check_cmd: op
+    install:
+      windows: { manager: winget, package: AgileBits.1Password.CLI }
+      darwin: { manager: brew-cask, package: 1password-cli }
+      linux: { manager: apt, package: 1password-cli }
+
   # --- Editors & knowledge base ---
   - name: zed
     group: editors
@@ -420,6 +468,18 @@ apps:
         package: sublime-text
         note: "Enable the Sublime Text apt repository first."
 
+  - name: alacritty
+    group: editors
+    description: GPU-accelerated terminal emulator
+    check_cmd: alacritty
+    check_paths:
+      windows: ["C:/Program Files/Alacritty/alacritty.exe"]
+      darwin: ["/Applications/Alacritty.app", "${HOME}/Applications/Alacritty.app"]
+    install:
+      windows: { manager: winget, package: Alacritty.Alacritty }
+      darwin: { manager: brew-cask, package: alacritty }
+      linux: { manager: apt, package: alacritty }
+
   # --- Browsers ---
   - name: chrome
     group: browsers
@@ -435,6 +495,24 @@ apps:
       windows: { manager: winget, package: Google.Chrome }
       darwin: { manager: brew-cask, package: google-chrome }
       linux: { manager: cmd, command: "flatpak install --user -y flathub com.google.Chrome" }
+
+  - name: 1password-chrome-ext
+    group: browsers
+    description: Pre-register 1Password Chrome extension (no admin required)
+    check_paths:
+      windows: ["${LOCALAPPDATA}/Google/Chrome/User Data/Default/Extensions/aeblfdkhhhdcdjpifhhbdiojplfjncoa"]
+      darwin: ["${HOME}/Library/Application Support/Google/Chrome/External Extensions/aeblfdkhhhdcdjpifhhbdiojplfjncoa.json"]
+      linux: ["${XDG_CONFIG_HOME}/google-chrome/External Extensions/aeblfdkhhhdcdjpifhhbdiojplfjncoa.json"]
+    install:
+      windows:
+        manager: cmd
+        command: "$ErrorActionPreference='Stop'; $p='HKCU:\\Software\\Google\\Chrome\\Extensions\\aeblfdkhhhdcdjpifhhbdiojplfjncoa'; New-Item -Path $p -Force | Out-Null; New-ItemProperty -Path $p -Name 'update_url' -PropertyType String -Value 'https://clients2.google.com/service/update2/crx' -Force | Out-Null"
+      darwin:
+        manager: cmd
+        command: 'dir="$HOME/Library/Application Support/Google/Chrome/External Extensions"; mkdir -p "$dir"; printf "{\"external_update_url\":\"https://clients2.google.com/service/update2/crx\"}\n" > "$dir/aeblfdkhhhdcdjpifhhbdiojplfjncoa.json"'
+      linux:
+        manager: cmd
+        command: 'dir="${XDG_CONFIG_HOME:-$HOME/.config}/google-chrome/External Extensions"; mkdir -p "$dir"; printf "{\"external_update_url\":\"https://clients2.google.com/service/update2/crx\"}\n" > "$dir/aeblfdkhhhdcdjpifhhbdiojplfjncoa.json"'
 
   # --- Daily apps (Input method, Messaging, Music) ---
   - name: wetype
