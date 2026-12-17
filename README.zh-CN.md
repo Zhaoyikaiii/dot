@@ -46,7 +46,7 @@ Windows 脚本会将安装目录加入用户和当前进程的 PATH。Unix 脚�
 - `lsp`：`gopls`、`rust-analyzer`、`basedpyright`、`typescript-language-server`
 - `linters`：`golangci-lint`、`ruff`、`clippy`、`rustfmt`、`biome`、`eslint`
 - `fonts`：`jetbrains-mono-nerd-font`（Windows 走用户级字体目录与注册表免管理员权限，macOS 走 Homebrew Cask，Linux 写入 `~/.local/share/fonts` 并刷新 `fc-cache`）
-- `network`：`clash-verge-rev`（订阅自动由 `dots.values` 注入）
+- `network`：`clash-verge-rev`（订阅自动由 `dots.values` 注入）、`tailscale`
 - `editors`：`zed`、`obsidian`、`sublime`
 - `browsers`：`chrome`
 - `daily`：`wetype`（微信输入法）、`wechat`（微信 4.x）、`spotify`

@@ -343,6 +343,26 @@ apps:
         manager: cmd
         command: 'set -eu; arch=$(uname -m); case "$arch" in x86_64) deb_arch=amd64; rpm_arch=x86_64 ;; aarch64|arm64) deb_arch=arm64; rpm_arch=aarch64 ;; *) echo "Unsupported arch: $arch" >&2; exit 1 ;; esac; tmp=$(mktemp -d); trap "rm -rf \"$tmp\"" EXIT; if command -v apt-get >/dev/null 2>&1; then url=$(curl -fsSL https://api.github.com/repos/clash-verge-rev/clash-verge-rev/releases/latest | grep -Eo "https://[^\"]+_${deb_arch}\\.deb" | head -n1); curl -fsSL "$url" -o "$tmp/clash-verge.deb"; sudo apt-get install -y "$tmp/clash-verge.deb"; elif command -v dnf >/dev/null 2>&1; then url=$(curl -fsSL https://api.github.com/repos/clash-verge-rev/clash-verge-rev/releases/latest | grep -Eo "https://[^\"]+\\.${rpm_arch}\\.rpm" | head -n1); curl -fsSL "$url" -o "$tmp/clash-verge.rpm"; sudo dnf install -y "$tmp/clash-verge.rpm"; else echo "Install Clash Verge Rev manually from https://github.com/clash-verge-rev/clash-verge-rev/releases" >&2; exit 1; fi'
 
+  - name: tailscale
+    group: network
+    description: Tailscale mesh VPN
+    check_cmd: tailscale
+    check_paths:
+      windows:
+        - "C:/Program Files/Tailscale/tailscale.exe"
+        - "C:/Program Files/Tailscale/tailscale-ipn.exe"
+      darwin:
+        - "/Applications/Tailscale.app"
+        - "${HOME}/Applications/Tailscale.app"
+      linux:
+        - "/usr/bin/tailscale"
+    install:
+      windows: { manager: winget, package: Tailscale.Tailscale }
+      darwin: { manager: brew-cask, package: tailscale-app }
+      linux:
+        manager: cmd
+        command: 'curl -fsSL https://tailscale.com/install.sh | sh'
+
   # --- Editors & knowledge base ---
   - name: zed
     group: editors

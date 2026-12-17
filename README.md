@@ -46,7 +46,7 @@ Windows adds the binary directory to the user and current process PATH. On Unix,
 - `lsp`: `gopls`, `rust-analyzer`, `basedpyright`, `typescript-language-server`
 - `linters`: `golangci-lint`, `ruff`, `clippy`, `rustfmt`, `biome`, `eslint`
 - `fonts`: `jetbrains-mono-nerd-font` (per-user install on Windows without UAC, Homebrew cask on macOS, `~/.local/share/fonts` + `fc-cache` on Linux)
-- `network`: `clash-verge-rev` (subscriptions automatically provisioned from `dots.values`)
+- `network`: `clash-verge-rev` (subscriptions automatically provisioned from `dots.values`), `tailscale`
 - `editors`: `zed`, `obsidian`, `sublime`
 - `browsers`: `chrome`
 - `daily`: `wetype` (WeType / 微信输入法), `wechat` (WeChat 4.x), `spotify`
