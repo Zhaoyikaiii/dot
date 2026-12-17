@@ -1,0 +1,39 @@
+[
+    // --- JSON 处理 ---
+    // 格式化 JSON (Ctrl + Alt + ;)
+    {
+        "keys": ["ctrl+alt+l"],
+        "command": "pretty_json"
+    },
+    // 压缩/Minify JSON (Ctrl + Alt + M) - 将 JSON 变成一行
+    {
+        "keys": ["ctrl+alt+c"],
+        "command": "un_pretty_json"
+    },
+
+    // --- SQL 处理 ---
+    // 格式化 SQL (Ctrl + Alt + S)
+    {
+        "keys": ["ctrl+alt+s"],
+        "command": "sql_beautifier"
+    },
+
+    // --- 文本比对 (FileDiffs) ---
+    // 快速与剪贴板内容比对 (Ctrl + Alt + D)
+    // 场景：左边是本地文件，你在服务器复制了新配置，直接按这个键就能对比
+    {
+        "keys": ["ctrl+alt+d"],
+        "command": "file_diffs_diff_file_with_clipboard"
+    },
+
+    // --- PromQL 处理 ---
+    // 格式化 PromQL（Ctrl + Alt + P）
+    {
+        "keys": ["ctrl+alt+p"],
+        "command": "shell_command_on_region",
+        "args": {
+            "command": "\"C:\\Users\\Administrator\\AppData\\Roaming\\Sublime Text\\Packages\\User\\bin\\promql-prettier.exe\"",
+            "target": "point"
+        }
+    }
+]

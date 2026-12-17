@@ -1,0 +1,6 @@
+/build/
+*.exe
+/dots
+.DS_Store
+*.dot-bak
+.dot-backups/

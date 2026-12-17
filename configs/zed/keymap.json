@@ -1,0 +1,193 @@
+[
+  // ============================================================
+  // Insert mode
+  // ============================================================
+  {
+    "context": "vim_mode == insert",
+    "bindings": {
+      "j k": "vim::NormalBefore",
+      "ctrl-shift-a": "agent::Toggle",
+    },
+  },
+
+  // ============================================================
+  // Global keybindings (work in any context except Terminal)
+  // ============================================================
+  {
+    "context": "!Terminal && vim_mode == normal",
+    "bindings": {
+      "ctrl-shift-a": "agent::Toggle",
+      "ctrl-shift-w": "pane::CloseActiveItem",
+
+      // leader group - 全局可用（终端除外）
+      "space space": "file_finder::Toggle",
+      "space /": "workspace::NewSearch",
+      "space ~": "editor::CopyFileLocation",
+      "space f p": "projects::OpenRecent",
+      "space b": "tab_switcher::Toggle",
+      "space p": "projects::OpenRecent",
+      "space g": "git_panel::ToggleFocus",
+      "space g b": "branches::OpenRecent",
+      "space t": "task::Spawn",
+      "space r": ["task::Rerun", { "reevaluate_context": true }],
+      "space e": "diagnostics::Deploy",
+      "space a": "agent::Toggle",
+
+      // g group - 常用导航全局可用（终端除外）
+      "g a": "agent::Toggle",
+      "g t": "terminal_panel::ToggleFocus",
+      "g x": "zed::Extensions",
+
+      // terminal / task group - 全局可用（终端除外）
+      "t n": "workspace::NewTerminal",
+      "t t": "task::Spawn",
+    },
+  },
+
+  // ============================================================
+  // Restore common Ctrl keys from VSCode habits
+  // ============================================================
+  {
+    "context": "Editor && !menu",
+    "bindings": {
+      "ctrl-f": "buffer_search::Deploy",
+      "ctrl-s": "workspace::SaveWithoutFormat",
+      "ctrl-c": "editor::Copy",
+      "ctrl-x": "editor::Cut",
+      "ctrl-a": "editor::SelectAll",
+      "ctrl-alt-l": "editor::Format",
+      "ctrl-shift-a": "agent::Toggle",
+      "ctrl-shift-w": "pane::CloseActiveItem",
+    },
+  },
+
+  // ============================================================
+  // Vim normal/control mappings
+  // ============================================================
+  {
+    "context": "VimControl && !menu && vim_mode == normal",
+    "bindings": {
+      // leader group
+      "space space": "file_finder::Toggle",
+      "space /": "workspace::NewSearch",
+      "space ~": "editor::CopyFileLocation",
+      "space f p": "projects::OpenRecent",
+      "space b": "tab_switcher::Toggle",
+      "space p": "projects::OpenRecent",
+      "space g": "git_panel::ToggleFocus",
+      "space g b": "branches::OpenRecent",
+      "space t": "task::Spawn",
+      "space r": ["task::Rerun", { "reevaluate_context": true }],
+      "space e": "diagnostics::Deploy",
+      "space a": "agent::Toggle",
+
+      // ctrl group
+      "ctrl-up": ["workspace::SendKeystrokes", "y y P"],
+      "ctrl-shift-a": "agent::Toggle",
+
+      // tab / item navigation
+      "shift-h": "pane::ActivatePreviousItem",
+      "shift-l": "pane::ActivateNextItem",
+
+      // comment group
+      "space c c": "editor::ToggleComments",
+      "space c d": "editor::ToggleBlockComments",
+
+      // g group
+      "g a": "agent::Toggle",
+      "g shift-b": "pane::GoForward",
+
+      // 我建议这里保留更通用的 Vim/LSP 语义：
+      // gd = definition, gy = type definition
+      "g d": "editor::GoToDefinition",
+      "g shift-d": "editor::GoToDeclaration",
+      "g y": "editor::GoToTypeDefinition",
+      "g i": "editor::GoToImplementation",
+      "g r": "editor::FindAllReferences",
+
+      // call hierarchy: incoming / outgoing
+      "g c i": "call_hierarchy::ShowIncomingCalls",
+      "g c o": "call_hierarchy::ShowOutgoingCalls",
+
+      "g k": "editor::MoveLineDown",
+      "g m": "editor::MoveLineUp",
+      "g t": "terminal_panel::ToggleFocus",
+      "g shift-t": "workspace::NewTerminal",
+      "g x": "zed::Extensions",
+
+      // Zed 没有 VSCode GitLens diffWithPrevious 的完全等价；
+      // 这里改成打开 Git panel。
+      "g w": "git_panel::ToggleFocus",
+
+      // h/bookmark group
+      "h c": "workspace::ClearBookmarks",
+      "h h": "editor::ToggleBookmark",
+      "h j": "editor::GoToNextBookmark",
+      "h k": "editor::GoToPreviousBookmark",
+      "h l": "editor::ViewBookmarks",
+
+      // Space d: debug and refactor
+      "space d d": "debugger::Start",
+      "space d r": "debugger::Rerun",
+      "space d n": "editor::Rename",
+      "space d m": "editor::ToggleCodeActions",
+
+      // terminal / task group
+      "t n": "workspace::NewTerminal",
+      "t t": "task::Spawn",
+
+      // window/pane group
+      "space w e": "pane::CloseActiveItem",
+      "space w o": "pane::CloseOtherItems",
+      "space w l": "pane::CloseItemsToTheLeft",
+      "space w r": "pane::CloseItemsToTheRight",
+      "space w s": "pane::SplitRight",
+      "space w v": "pane::SplitDown",
+      "space w n": "workspace::NewWindow",
+    },
+  },
+
+  // ============================================================
+  // Normal mode only
+  // ============================================================
+  {
+    "context": "vim_mode == normal && !menu",
+    "bindings": {
+      "shift-y": ["workspace::SendKeystrokes", "y $"],
+    },
+  },
+
+  // ============================================================
+  // Subword motion: 对 Go/Rust/Python 的 camelCase/snake-ish 跳转更顺手
+  // ============================================================
+  {
+    "context": "VimControl && !menu && vim_mode == normal",
+    "bindings": {
+      "w": "vim::NextSubwordStart",
+      "e": "vim::NextSubwordEnd",
+      "g e": "vim::PreviousSubwordEnd",
+    },
+  },
+
+  // ============================================================
+  // Pane 相关快捷键
+  // ============================================================
+  {
+    "context": "Pane",
+    "bindings": {
+      "ctrl-shift-w": "pane::CloseActiveItem",
+    },
+  },
+
+  {
+    "context": "VimControl && !menu && vim_mode == normal",
+    "bindings": {
+      "space w e": "pane::CloseActiveItem",
+      "space w o": "pane::CloseOtherItems",
+      "space w l": "pane::CloseItemsToTheLeft",
+      "space w r": "pane::CloseItemsToTheRight",
+      "space w s": "pane::SplitRight",
+      "space w v": "pane::SplitDown",
+    },
+  },
+]

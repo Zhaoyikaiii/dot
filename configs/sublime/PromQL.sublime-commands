@@ -1,0 +1,10 @@
+[
+    {
+        "caption": "PromQL: Format Buffer or Selection",
+        "command": "shell_command_on_region",
+        "args": {
+            "command": "\"C:\\Users\\Administrator\\AppData\\Roaming\\Sublime Text\\Packages\\User\\bin\\promql-prettier.exe\"",
+            "target": "point"
+        }
+    }
+]

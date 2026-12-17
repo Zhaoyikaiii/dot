@@ -1,0 +1,18 @@
+{
+	"bootstrapped": true,
+	"installed_packages":
+	[
+		"ConvertToUTF8",
+		"FileDiffs",
+		"LSP",
+		"LSP-promql",
+		"Package Control",
+		"Pretty JSON",
+		"ShellCommand",
+		"SideBarEnhancements",
+		"SqlBeautifier",
+	],
+	"in_process_packages":
+	[
+	],
+}

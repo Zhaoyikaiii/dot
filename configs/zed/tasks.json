@@ -1,0 +1,58 @@
+[
+  {
+    "label": "yazi",
+    "command": "yazi",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false,
+  },
+  {
+    "label": "go test all",
+    "command": "go test ./...",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "all",
+    "use_new_terminal": false,
+  },
+  {
+    "label": "go test current package",
+    "command": "go test ./$ZED_RELATIVE_DIR",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "all",
+    "use_new_terminal": false,
+  },
+  {
+    "label": "go test current symbol",
+    "command": "go test ./$ZED_RELATIVE_DIR -run $ZED_SYMBOL",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "all",
+    "use_new_terminal": false,
+  },
+  {
+    "label": "cargo test",
+    "command": "cargo test",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "all",
+    "use_new_terminal": false,
+  },
+  {
+    "label": "cargo clippy",
+    "command": "cargo clippy --all-targets --all-features -- -D warnings",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "all",
+    "use_new_terminal": false,
+  },
+  {
+    "label": "pytest",
+    "command": "uv run pytest",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "all",
+    "use_new_terminal": false,
+  },
+  {
+    "label": "ruff fix + format",
+    "command": "uv run ruff check --fix . && uv run ruff format .",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "save": "all",
+    "use_new_terminal": false,
+  },
+]

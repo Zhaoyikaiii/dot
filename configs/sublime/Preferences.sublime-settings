@@ -1,0 +1,47 @@
+{
+	"ignored_packages":
+	[
+		"Vintage",
+    ],
+	"index_files": true,
+	"theme": "Adaptive.sublime-theme",
+    "font_face": "JetBrainsMono NF",
+    "font_size": 15,
+    "font_options":
+    [
+        "gray_antialias",
+        "subpixel_antialias"
+    ],
+    "hot_exit": true,
+    "remember_open_files": true,
+    // 自动移除行尾多余空格，保持代码整洁
+    "trim_trailing_white_space_on_save": true,
+    // 在文件末尾自动添加一个空行（符合许多 Linter 规范）
+    "ensure_newline_at_eof_on_save": true,
+    // 粘贴时自动调整缩进，匹配当前文件的缩进格式
+    "indent_to_bracket": true,
+    "smart_indent": true,
+    // 将 Tab 转换为空格（建议设为 true，方便在不同工具间粘贴时不乱码）
+    "translate_tabs_to_spaces": true,
+    "tab_size": 4,
+    // 高亮显示当前行，一眼看到光标在哪
+    "highlight_line": true,
+    // 显示空格和制表符，比对时能发现不可见的格式差异
+    "draw_white_space": "all",
+    // 在侧边栏实时显示文件的修改状态（针对 Git 项目或临时文件）
+    "mini_diff": true,
+    // 即使在没有保存的情况下也显示行号，方便沟通位置
+    "line_numbers": true,
+    // 禁用自动检查更新（避免作为工具偶尔打开时弹出更新提示）
+    "update_check": false,
+    // 鼠标右键点击时，总是显示行号
+    "show_line_endings": true,
+    // 搜索时默认开启“在所选内容中查找”
+    "auto_find_in_selection": true,
+    // 关闭标签时直接丢弃未保存的修改，不显示保存提示
+    "discard_changes_on_tab_close": true,
+    /*"hot_exit":true,*/
+    /*"remember_open_files": true,*/
+    // 关闭自动保存，修改只在主动保存时写入文件
+    "save_on_focus_lost": false,
+}

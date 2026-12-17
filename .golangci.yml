@@ -1,0 +1,25 @@
+version: "2"
+run:
+  timeout: 5m
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - misspell
+    - nilerr
+    - nolintlint
+    - sloglint
+    - sqlclosecheck
+    - unconvert
+  exclusions:
+    generated: strict
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes: [github.com/Zhaoyikaiii/dot]
+  exclusions:
+    generated: strict

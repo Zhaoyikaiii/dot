@@ -1,0 +1,466 @@
+version: 1
+apps:
+  # --- Core CLI, task runner, git hooks & shell utilities ---
+  - name: git
+    group: core
+    description: Distributed version control
+    check_cmd: git
+    install:
+      windows: { manager: winget, package: Git.Git }
+      darwin: { manager: brew, package: git }
+      linux: { manager: apt, package: git }
+
+  - name: gh
+    group: core
+    description: GitHub CLI
+    check_cmd: gh
+    install:
+      windows: { manager: winget, package: GitHub.cli }
+      darwin: { manager: brew, package: gh }
+      linux: { manager: apt, package: gh }
+
+  - name: just
+    group: core
+    description: Command runner for justfile recipes
+    check_cmd: just
+    check_paths:
+      linux: ["${HOME}/.local/bin/just"]
+    install:
+      windows: { manager: winget, package: Casey.Just }
+      darwin: { manager: brew, package: just }
+      linux:
+        manager: cmd
+        command: 'mkdir -p "$HOME/.local/bin" && curl --proto "=https" --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin"'
+
+  - name: ripgrep
+    group: core
+    description: Fast recursive search (rg)
+    check_cmd: rg
+    install:
+      windows: { manager: winget, package: BurntSushi.ripgrep.MSVC }
+      darwin: { manager: brew, package: ripgrep }
+      linux: { manager: apt, package: ripgrep }
+
+  - name: fd
+    group: core
+    description: Fast file finder
+    check_cmd: fd
+    check_paths:
+      linux: ["/usr/bin/fdfind"]
+    install:
+      windows: { manager: winget, package: sharkdp.fd }
+      darwin: { manager: brew, package: fd }
+      linux: { manager: apt, package: fd-find }
+
+  - name: fzf
+    group: core
+    description: Fuzzy finder
+    check_cmd: fzf
+    install:
+      windows: { manager: winget, package: junegunn.fzf }
+      darwin: { manager: brew, package: fzf }
+      linux: { manager: apt, package: fzf }
+
+  - name: starship
+    group: core
+    description: Cross-shell prompt
+    check_cmd: starship
+    check_paths:
+      linux: ["${HOME}/.local/bin/starship"]
+    install:
+      windows: { manager: winget, package: Starship.Starship }
+      darwin: { manager: brew, package: starship }
+      linux:
+        manager: cmd
+        command: 'mkdir -p "$HOME/.local/bin" && curl -sS https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin"'
+
+  - name: git-cliff
+    group: core
+    description: Conventional Commit changelog generator
+    check_cmd: git-cliff
+    check_paths:
+      windows: ["${HOME}/.cargo/bin/git-cliff.exe"]
+      darwin: ["${HOME}/.cargo/bin/git-cliff"]
+      linux: ["${HOME}/.cargo/bin/git-cliff"]
+    install:
+      windows: { manager: winget, package: orhun.git-cliff }
+      darwin: { manager: brew, package: git-cliff }
+      linux: { manager: cargo, package: git-cliff }
+
+  - name: prek
+    group: core
+    description: Fast pre-commit hook runner
+    check_cmd: prek
+    check_paths:
+      windows: ["${HOME}/.local/bin/prek.exe", "${HOME}/.cargo/bin/prek.exe"]
+      darwin: ["${HOME}/.local/bin/prek", "${HOME}/.cargo/bin/prek"]
+      linux: ["${HOME}/.local/bin/prek", "${HOME}/.cargo/bin/prek"]
+    install:
+      windows: { manager: uv, package: prek }
+      darwin: { manager: brew, package: prek }
+      linux: { manager: uv, package: prek }
+
+  # --- Language toolchains (Go, Node.js, Python, Rust) ---
+  - name: go
+    group: toolchains
+    description: Go programming language toolchain
+    check_cmd: go
+    check_paths:
+      windows: ["C:/Program Files/Go/bin/go.exe"]
+      linux: ["/usr/local/go/bin/go"]
+    install:
+      windows: { manager: winget, package: GoLang.Go }
+      darwin: { manager: brew, package: go }
+      linux: { manager: apt, package: golang-go }
+
+  - name: node
+    group: toolchains
+    description: Node.js LTS runtime and npm
+    check_cmd: node
+    install:
+      windows: { manager: winget, package: OpenJS.NodeJS.LTS }
+      darwin: { manager: brew, package: node }
+      linux: { manager: apt, package: nodejs, args: [npm] }
+
+  - name: pnpm
+    group: toolchains
+    description: Fast Node.js package manager
+    check_cmd: pnpm
+    install:
+      windows: { manager: npm, package: pnpm }
+      darwin: { manager: brew, package: pnpm }
+      linux: { manager: npm, package: pnpm }
+
+  - name: python
+    group: toolchains
+    description: Python 3 runtime
+    check_cmd: python3
+    check_paths:
+      windows: ["C:/Python313/python.exe", "${LOCALAPPDATA}/Programs/Python/Python313/python.exe"]
+    install:
+      windows: { manager: winget, package: Python.Python.3.13 }
+      darwin: { manager: brew, package: python }
+      linux: { manager: apt, package: python3, args: [python3-venv, python3-pip] }
+
+  - name: uv
+    group: toolchains
+    description: Fast Python package, toolchain and CLI manager
+    check_cmd: uv
+    check_paths:
+      windows: ["${HOME}/.local/bin/uv.exe"]
+      darwin: ["${HOME}/.local/bin/uv"]
+      linux: ["${HOME}/.local/bin/uv"]
+    install:
+      windows: { manager: winget, package: astral-sh.uv }
+      darwin: { manager: brew, package: uv }
+      linux:
+        manager: cmd
+        command: 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+
+  - name: rustup
+    group: toolchains
+    description: Rust toolchain installer (rustc, cargo, rustup)
+    check_cmd: rustup
+    check_paths:
+      windows: ["${HOME}/.cargo/bin/rustup.exe"]
+      darwin: ["${HOME}/.cargo/bin/rustup"]
+      linux: ["${HOME}/.cargo/bin/rustup"]
+    install:
+      windows: { manager: winget, package: Rustlang.Rustup }
+      darwin:
+        manager: cmd
+        command: 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y'
+      linux:
+        manager: cmd
+        command: 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y'
+
+  # --- Language Servers (LSP) ---
+  - name: gopls
+    group: lsp
+    description: Go language server
+    check_cmd: gopls
+    check_paths:
+      windows: ["${HOME}/go/bin/gopls.exe"]
+      darwin: ["${HOME}/go/bin/gopls"]
+      linux: ["${HOME}/go/bin/gopls"]
+    install:
+      windows: { manager: go, package: golang.org/x/tools/gopls@latest }
+      darwin: { manager: go, package: golang.org/x/tools/gopls@latest }
+      linux: { manager: go, package: golang.org/x/tools/gopls@latest }
+
+  - name: rust-analyzer
+    group: lsp
+    description: Rust language server
+    check_cmd: rust-analyzer
+    check_paths:
+      windows: ["${HOME}/.cargo/bin/rust-analyzer.exe"]
+      darwin: ["${HOME}/.cargo/bin/rust-analyzer"]
+      linux: ["${HOME}/.cargo/bin/rust-analyzer"]
+    install:
+      windows: { manager: rustup, package: rust-analyzer }
+      darwin: { manager: rustup, package: rust-analyzer }
+      linux: { manager: rustup, package: rust-analyzer }
+
+  - name: basedpyright
+    group: lsp
+    description: Python type checker and language server (Zed default)
+    check_cmd: basedpyright-langserver
+    check_paths:
+      windows: ["${HOME}/.local/bin/basedpyright-langserver.exe"]
+      darwin: ["${HOME}/.local/bin/basedpyright-langserver"]
+      linux: ["${HOME}/.local/bin/basedpyright-langserver"]
+    install:
+      windows: { manager: uv, package: basedpyright }
+      darwin: { manager: uv, package: basedpyright }
+      linux: { manager: uv, package: basedpyright }
+
+  - name: typescript-language-server
+    group: lsp
+    description: TypeScript and JavaScript language server
+    check_cmd: typescript-language-server
+    install:
+      windows: { manager: npm, package: typescript-language-server, args: [typescript] }
+      darwin: { manager: npm, package: typescript-language-server, args: [typescript] }
+      linux: { manager: npm, package: typescript-language-server, args: [typescript] }
+
+  # --- Linters & formatters ---
+  - name: golangci-lint
+    group: linters
+    description: Go linter and formatter (v2)
+    check_cmd: golangci-lint
+    check_paths:
+      windows: ["${HOME}/.local/bin/golangci-lint.exe", "${HOME}/go/bin/golangci-lint.exe"]
+      darwin: ["${HOME}/go/bin/golangci-lint"]
+      linux: ["${HOME}/go/bin/golangci-lint"]
+    install:
+      windows: { manager: winget, package: GolangCI.golangci-lint }
+      darwin: { manager: brew, package: golangci-lint }
+      linux: { manager: go, package: github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest }
+
+  - name: ruff
+    group: linters
+    description: Fast Python linter, formatter and LSP (Zed default)
+    check_cmd: ruff
+    check_paths:
+      windows: ["${HOME}/.local/bin/ruff.exe"]
+      darwin: ["${HOME}/.local/bin/ruff"]
+      linux: ["${HOME}/.local/bin/ruff"]
+    install:
+      windows: { manager: uv, package: ruff }
+      darwin: { manager: brew, package: ruff }
+      linux: { manager: uv, package: ruff }
+
+  - name: clippy
+    group: linters
+    description: Rust linter component
+    check_cmd: clippy-driver
+    check_paths:
+      windows: ["${HOME}/.cargo/bin/clippy-driver.exe"]
+      darwin: ["${HOME}/.cargo/bin/clippy-driver"]
+      linux: ["${HOME}/.cargo/bin/clippy-driver"]
+    install:
+      windows: { manager: rustup, package: clippy }
+      darwin: { manager: rustup, package: clippy }
+      linux: { manager: rustup, package: clippy }
+
+  - name: rustfmt
+    group: linters
+    description: Rust formatter component
+    check_cmd: rustfmt
+    check_paths:
+      windows: ["${HOME}/.cargo/bin/rustfmt.exe"]
+      darwin: ["${HOME}/.cargo/bin/rustfmt"]
+      linux: ["${HOME}/.cargo/bin/rustfmt"]
+    install:
+      windows: { manager: rustup, package: rustfmt }
+      darwin: { manager: rustup, package: rustfmt }
+      linux: { manager: rustup, package: rustfmt }
+
+  - name: biome
+    group: linters
+    description: Fast JS/TS/JSON/CSS linter and formatter
+    check_cmd: biome
+    install:
+      windows: { manager: npm, package: "@biomejs/biome" }
+      darwin: { manager: brew, package: biome }
+      linux: { manager: npm, package: "@biomejs/biome" }
+
+  - name: eslint
+    group: linters
+    description: JavaScript and TypeScript linter
+    check_cmd: eslint
+    install:
+      windows: { manager: npm, package: eslint }
+      darwin: { manager: npm, package: eslint }
+      linux: { manager: npm, package: eslint }
+
+  # --- Fonts ---
+  - name: jetbrains-mono-nerd-font
+    group: fonts
+    description: JetBrainsMono Nerd Font (Zed and terminal font)
+    check_paths:
+      windows:
+        - "${LOCALAPPDATA}/Microsoft/Windows/Fonts/JetBrainsMonoNerdFont-Regular.ttf"
+        - "${LOCALAPPDATA}/Microsoft/Windows/Fonts/JetBrainsMonoNerdFontMono-Regular.ttf"
+        - "C:/Windows/Fonts/JetBrainsMonoNerdFont-Regular.ttf"
+        - "C:/Windows/Fonts/JetBrainsMonoNerdFontMono-Regular.ttf"
+      darwin:
+        - "${HOME}/Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf"
+        - "${HOME}/Library/Fonts/JetBrainsMonoNerdFontMono-Regular.ttf"
+        - "/Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf"
+      linux:
+        - "${HOME}/.local/share/fonts/JetBrainsMonoNerdFont/JetBrainsMonoNerdFont-Regular.ttf"
+        - "${HOME}/.local/share/fonts/JetBrainsMonoNerdFont/JetBrainsMonoNerdFontMono-Regular.ttf"
+        - "/usr/share/fonts/truetype/jetbrains-mono-nerd/JetBrainsMonoNerdFont-Regular.ttf"
+    install:
+      windows:
+        manager: cmd
+        command: "$ErrorActionPreference='Stop'; $tmp=Join-Path $env:TEMP ('jbnf-'+[guid]::NewGuid().ToString('N')); $zip=Join-Path $tmp 'JetBrainsMono.zip'; $fonts=Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'; New-Item -ItemType Directory -Force -Path $tmp,$fonts | Out-Null; try { Invoke-WebRequest -Uri 'https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip' -OutFile $zip; Expand-Archive -Path $zip -DestinationPath $tmp -Force; $reg='HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'; New-Item -Path $reg -Force | Out-Null; Get-ChildItem -Path $tmp -Filter '*.ttf' -Recurse | ForEach-Object { $dst=Join-Path $fonts $_.Name; Copy-Item $_.FullName $dst -Force; New-ItemProperty -Path $reg -Name ($_.BaseName + ' (TrueType)') -PropertyType String -Value $dst -Force | Out-Null } } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }"
+      darwin: { manager: brew-cask, package: font-jetbrains-mono-nerd-font }
+      linux:
+        manager: cmd
+        command: 'set -eu; dir="$HOME/.local/share/fonts/JetBrainsMonoNerdFont"; tmp=$(mktemp -d); trap "rm -rf \"$tmp\"" EXIT; mkdir -p "$dir"; curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz -o "$tmp/jb.tar.xz"; tar -xJf "$tmp/jb.tar.xz" -C "$dir"; command -v fc-cache >/dev/null 2>&1 && fc-cache -fv "$dir" || true'
+
+  # --- Network / Proxy ---
+  - name: clash-verge-rev
+    group: network
+    description: Clash Verge Rev proxy client (subscriptions provisioned from dots.values)
+    check_cmd: clash-verge
+    check_paths:
+      windows:
+        - "C:/Program Files/Clash Verge/clash-verge.exe"
+        - "${LOCALAPPDATA}/Programs/Clash Verge/clash-verge.exe"
+      darwin:
+        - "/Applications/Clash Verge.app"
+        - "${HOME}/Applications/Clash Verge.app"
+      linux:
+        - "/usr/bin/clash-verge"
+        - "/usr/local/bin/clash-verge"
+    install:
+      windows: { manager: winget, package: ClashVergeRev.ClashVergeRev }
+      darwin: { manager: brew-cask, package: clash-verge-rev }
+      linux:
+        manager: cmd
+        command: 'set -eu; arch=$(uname -m); case "$arch" in x86_64) deb_arch=amd64; rpm_arch=x86_64 ;; aarch64|arm64) deb_arch=arm64; rpm_arch=aarch64 ;; *) echo "Unsupported arch: $arch" >&2; exit 1 ;; esac; tmp=$(mktemp -d); trap "rm -rf \"$tmp\"" EXIT; if command -v apt-get >/dev/null 2>&1; then url=$(curl -fsSL https://api.github.com/repos/clash-verge-rev/clash-verge-rev/releases/latest | grep -Eo "https://[^\"]+_${deb_arch}\\.deb" | head -n1); curl -fsSL "$url" -o "$tmp/clash-verge.deb"; sudo apt-get install -y "$tmp/clash-verge.deb"; elif command -v dnf >/dev/null 2>&1; then url=$(curl -fsSL https://api.github.com/repos/clash-verge-rev/clash-verge-rev/releases/latest | grep -Eo "https://[^\"]+\\.${rpm_arch}\\.rpm" | head -n1); curl -fsSL "$url" -o "$tmp/clash-verge.rpm"; sudo dnf install -y "$tmp/clash-verge.rpm"; else echo "Install Clash Verge Rev manually from https://github.com/clash-verge-rev/clash-verge-rev/releases" >&2; exit 1; fi'
+
+  # --- Editors & knowledge base ---
+  - name: zed
+    group: editors
+    check_cmd: zed
+    check_paths:
+      windows: ["${LOCALAPPDATA}/Programs/Zed/Zed.exe"]
+      darwin: ["/Applications/Zed.app", "${HOME}/Applications/Zed.app"]
+      linux: ["${HOME}/.local/bin/zed"]
+    install:
+      windows: { manager: winget, package: ZedIndustries.Zed }
+      darwin: { manager: brew-cask, package: zed }
+      linux:
+        manager: cmd
+        command: 'script=$(curl -fsSL https://zed.dev/install.sh) && sh -c "$script"'
+
+  - name: obsidian
+    group: editors
+    check_cmd: obsidian
+    check_paths:
+      windows: ["${LOCALAPPDATA}/Programs/Obsidian/Obsidian.exe"]
+      darwin: ["/Applications/Obsidian.app", "${HOME}/Applications/Obsidian.app"]
+      linux: ["${HOME}/.local/share/flatpak/app/md.obsidian.Obsidian", "/var/lib/flatpak/app/md.obsidian.Obsidian"]
+    install:
+      windows: { manager: winget, package: Obsidian.Obsidian }
+      darwin: { manager: brew-cask, package: obsidian }
+      linux: { manager: cmd, command: "flatpak install --user -y flathub md.obsidian.Obsidian" }
+
+  - name: sublime
+    group: editors
+    check_cmd: subl
+    check_paths:
+      windows: ["C:/Program Files/Sublime Text/sublime_text.exe", "${LOCALAPPDATA}/Programs/Sublime Text/sublime_text.exe"]
+      darwin: ["/Applications/Sublime Text.app", "${HOME}/Applications/Sublime Text.app"]
+      linux: ["/opt/sublime_text/sublime_text"]
+    install:
+      windows: { manager: winget, package: SublimeHQ.SublimeText.4 }
+      darwin: { manager: brew-cask, package: sublime-text }
+      linux:
+        manager: apt
+        package: sublime-text
+        note: "Enable the Sublime Text apt repository first."
+
+  # --- Browsers ---
+  - name: chrome
+    group: browsers
+    check_cmd: google-chrome
+    check_paths:
+      windows:
+        - "C:/Program Files/Google/Chrome/Application/chrome.exe"
+        - "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"
+        - "${LOCALAPPDATA}/Google/Chrome/Application/chrome.exe"
+      darwin: ["/Applications/Google Chrome.app", "${HOME}/Applications/Google Chrome.app"]
+      linux: ["/opt/google/chrome/chrome", "${HOME}/.local/share/flatpak/app/com.google.Chrome", "/var/lib/flatpak/app/com.google.Chrome"]
+    install:
+      windows: { manager: winget, package: Google.Chrome }
+      darwin: { manager: brew-cask, package: google-chrome }
+      linux: { manager: cmd, command: "flatpak install --user -y flathub com.google.Chrome" }
+
+  # --- AI Agents & dev orchestration ---
+  - name: codex
+    group: agents
+    check_cmd: codex
+    install:
+      windows: { manager: npm, package: "@openai/codex" }
+      darwin: { manager: npm, package: "@openai/codex" }
+      linux: { manager: npm, package: "@openai/codex" }
+
+  - name: agy
+    group: agents
+    description: Google Antigravity CLI
+    check_cmd: agy
+    check_paths:
+      windows: ["${LOCALAPPDATA}/agy/bin/agy.exe"]
+      darwin: ["${HOME}/.local/bin/agy"]
+      linux: ["${HOME}/.local/bin/agy"]
+    install:
+      windows:
+        manager: cmd
+        command: "Invoke-RestMethod -ErrorAction Stop https://antigravity.google/cli/install.ps1 | Invoke-Expression"
+      darwin:
+        manager: cmd
+        command: 'script=$(curl -fsSL https://antigravity.google/cli/install.sh) && bash -c "$script"'
+      linux:
+        manager: cmd
+        command: 'script=$(curl -fsSL https://antigravity.google/cli/install.sh) && bash -c "$script"'
+
+  - name: magpie
+    group: agents
+    check_cmd: magpie
+    check_paths:
+      windows: ["${LOCALAPPDATA}/Programs/magpie/magpie.exe", "${HOME}/go/bin/magpie.exe"]
+      darwin: ["/Applications/Magpie.app", "${HOME}/go/bin/magpie"]
+      linux: ["${HOME}/.local/bin/magpie", "${HOME}/go/bin/magpie"]
+    install:
+      windows: { manager: go, package: github.com/yetone/magpie@latest }
+      darwin: { manager: go, package: github.com/yetone/magpie@latest }
+      linux: { manager: go, package: github.com/yetone/magpie@latest }
+
+  - name: herdr
+    group: agents
+    check_cmd: herdr-app
+    check_paths:
+      windows: ["${LOCALAPPDATA}/Programs/herdr-app/herdr-app.exe"]
+      darwin: ["${HOME}/Applications/Herdr.app", "/Applications/Herdr.app"]
+      linux: ["${HOME}/.local/bin/herdr-app"]
+    install:
+      windows:
+        manager: cmd
+        command: "Invoke-RestMethod -ErrorAction Stop https://releases.herdr.dev/app/install.ps1 | Invoke-Expression"
+      darwin: { manager: brew-cask, package: herdr-app }
+      linux:
+        manager: cmd
+        command: 'script=$(curl -fsSL https://releases.herdr.dev/app/install.sh) && sh -c "$script"'
+
+  - name: hc-zed
+    group: agents
+    check_cmd: hc-zed
+    install:
+      windows: { manager: npm, package: "git+https://github.com/Zhaoyikaiii/herdr-codex-mcp.git" }
+      darwin: { manager: npm, package: "git+https://github.com/Zhaoyikaiii/herdr-codex-mcp.git" }
+      linux: { manager: npm, package: "git+https://github.com/Zhaoyikaiii/herdr-codex-mcp.git" }

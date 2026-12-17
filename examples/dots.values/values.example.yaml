@@ -1,0 +1,29 @@
+# Copy or scaffold this file in your PRIVATE `dots.values` repository (`dots values init`).
+# Never commit real subscription URLs, tokens, or private SSH hosts into the public `dot` repo!
+version: 1
+
+clash:
+  subscriptions:
+    - id: main
+      name: Main Subscription
+      url: https://example.com/clash/subscription?token=REPLACE_ME
+      desc: Managed by dots.values
+      active: true
+      update_interval: 1440
+      user_agent: clash-verge/v2.6.0
+
+# Optional: private Zed settings deep-merged on top of dot's non-secret Zed settings.json
+# zed_local:
+#   proxy: "http://127.0.0.1:7897"
+#   ssh_connections:
+#     - host: dev-server
+#       projects:
+#         - paths: ["/data/workspace"]
+
+# Optional: private raw files stored under dots.values/files/
+# files:
+#   - id: ssh-config
+#     source: files/ssh_config
+#     mode: "0600"
+#     targets:
+#       default: "${HOME}/.ssh/config"

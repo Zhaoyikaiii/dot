@@ -1,0 +1,28 @@
+[
+    // --- JSON 处理 ---
+    // 格式化 JSON (Ctrl + L)
+    { 
+        "keys": ["ctrl+l"], 
+        "command": "pretty_json" 
+    },
+    // 压缩/Minify JSON (Ctrl + C) - 将 JSON 变成一行
+    { 
+        "keys": ["ctrl+c"], 
+        "command": "un_pretty_json" 
+    },
+
+    // --- SQL 处理 ---
+    // 格式化 SQL (Ctrl + S)
+    { 
+        "keys": ["ctrl+s"], 
+        "command": "sql_beautifier" 
+    },
+
+    // --- 文本比对 (FileDiffs) ---
+    // 快速与剪贴板内容比对 (Ctrl + D)
+    // 场景：左边是本地文件，你在服务器复制了新配置，直接按这个键就能对比
+    { 
+        "keys": ["ctrl+d"], 
+        "command": "file_diffs_diff_file_with_clipboard" 
+    }
+]

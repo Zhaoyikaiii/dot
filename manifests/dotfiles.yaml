@@ -1,0 +1,113 @@
+version: 1
+modules:
+  - name: zed
+    files:
+      - id: settings
+        mode: "json-merge"
+        source: "configs/zed/settings.json"
+        targets:
+          windows: "${APPDATA}/Zed/settings.json"
+          unix: "${XDG_CONFIG_HOME}/zed/settings.json"
+        overlays:
+          windows: "configs/zed/settings.windows.json"
+          unix: "configs/zed/settings.unix.json"
+        preserve_keys:
+          - ssh_connections
+          - proxy
+          - agent_servers
+          - context_servers
+          - language_models
+          - edit_predictions.open_ai_compatible_api
+          - terminal.shell
+          - terminal.env
+      - id: keymap
+        mode: "file"
+        source: "configs/zed/keymap.json"
+        targets:
+          windows: "${APPDATA}/Zed/keymap.json"
+          unix: "${XDG_CONFIG_HOME}/zed/keymap.json"
+        normalize_lf: true
+      - id: tasks
+        mode: "file"
+        source: "configs/zed/tasks.json"
+        targets:
+          windows: "${APPDATA}/Zed/tasks.json"
+          unix: "${XDG_CONFIG_HOME}/zed/tasks.json"
+        normalize_lf: true
+
+  - name: sublime
+    files:
+      - id: preferences
+        source: "configs/sublime/Preferences.sublime-settings"
+        targets:
+          windows: "${APPDATA}/Sublime Text/Packages/User/Preferences.sublime-settings"
+          darwin: "${HOME}/Library/Application Support/Sublime Text/Packages/User/Preferences.sublime-settings"
+          linux: "${XDG_CONFIG_HOME}/sublime-text/Packages/User/Preferences.sublime-settings"
+        normalize_lf: true
+        optional: true
+      - id: package-control
+        source: "configs/sublime/Package Control.sublime-settings"
+        targets:
+          windows: "${APPDATA}/Sublime Text/Packages/User/Package Control.sublime-settings"
+          darwin: "${HOME}/Library/Application Support/Sublime Text/Packages/User/Package Control.sublime-settings"
+          linux: "${XDG_CONFIG_HOME}/sublime-text/Packages/User/Package Control.sublime-settings"
+        normalize_lf: true
+        optional: true
+      - id: keymap-windows
+        source: "configs/sublime/Default (Windows).sublime-keymap"
+        targets:
+          windows: "${APPDATA}/Sublime Text/Packages/User/Default (Windows).sublime-keymap"
+        normalize_lf: true
+        optional: true
+      - id: keymap-macos
+        source: "configs/sublime/Default (OSX).sublime-keymap"
+        targets:
+          darwin: "${HOME}/Library/Application Support/Sublime Text/Packages/User/Default (OSX).sublime-keymap"
+        normalize_lf: true
+        optional: true
+      - id: discard-changes
+        source: "configs/sublime/discard_changes_on_tab_close.py"
+        targets:
+          windows: "${APPDATA}/Sublime Text/Packages/User/discard_changes_on_tab_close.py"
+          darwin: "${HOME}/Library/Application Support/Sublime Text/Packages/User/discard_changes_on_tab_close.py"
+          linux: "${XDG_CONFIG_HOME}/sublime-text/Packages/User/discard_changes_on_tab_close.py"
+        normalize_lf: true
+        optional: true
+      - id: promql-commands
+        source: "configs/sublime/PromQL.sublime-commands"
+        targets:
+          windows: "${APPDATA}/Sublime Text/Packages/User/PromQL.sublime-commands"
+          darwin: "${HOME}/Library/Application Support/Sublime Text/Packages/User/PromQL.sublime-commands"
+          linux: "${XDG_CONFIG_HOME}/sublime-text/Packages/User/PromQL.sublime-commands"
+        normalize_lf: true
+        optional: true
+
+  - name: alacritty
+    files:
+      - id: config
+        source: "configs/alacritty/alacritty.toml"
+        targets:
+          windows: "${APPDATA}/alacritty/alacritty.toml"
+          unix: "${XDG_CONFIG_HOME}/alacritty/alacritty.toml"
+        normalize_lf: true
+        optional: true
+
+  - name: powershell
+    os: [windows]
+    files:
+      - id: profile
+        source: "configs/powershell/Microsoft.PowerShell_profile.ps1"
+        targets:
+          windows: "${DOCUMENTS}/PowerShell/Microsoft.PowerShell_profile.ps1"
+        normalize_lf: true
+        optional: true
+
+  - name: windows-terminal
+    os: [windows]
+    files:
+      - id: settings
+        source: "configs/windows-terminal/settings.json"
+        targets:
+          windows: "${LOCALAPPDATA}/Packages/Microsoft.WindowsTerminal_*/LocalState/settings.json"
+        normalize_lf: true
+        optional: true

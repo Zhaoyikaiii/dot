@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: ["**"]
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "0"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: extractions/setup-just@v3
+      - run: just --list
+      - run: just --evaluate
+      - name: Parse the PowerShell installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $errors = $null
+          $file = (Resolve-Path scripts/bootstrap.ps1).Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { throw ($errors -join "`n") }
+      - name: Parse the POSIX installer
+        if: runner.os != 'Windows'
+        run: sh -n scripts/bootstrap.sh
+      - run: go test ./...
+      - run: go vet ./...
+      - run: go build ./cmd/dots
+      - run: go run ./cmd/dots doctor
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Package native binaries and checksums
+        shell: bash
+        run: |
+          mkdir -p build/release
+          for os in windows darwin linux; do
+            for arch in amd64 arm64; do
+              bin=dots
+              if [[ $os == windows ]]; then bin=dots.exe; fi
+              name="dots-${GITHUB_REF_NAME}-$os-$arch"
+              GOOS="$os" GOARCH="$arch" go build -trimpath \
+                -ldflags="-s -w -X github.com/Zhaoyikaiii/dot/internal/cli.Version=$GITHUB_REF_NAME" \
+                -o "build/$bin" ./cmd/dots
+              if [[ $os == windows ]]; then
+                zip -j "build/release/$name.zip" "build/$bin"
+              else
+                tar -czf "build/release/$name.tar.gz" -C build "$bin"
+              fi
+            done
+          done
+          cd build/release
+          sha256sum *.zip *.tar.gz > SHA256SUMS
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes build/release/*

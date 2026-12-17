@@ -1,0 +1,14 @@
+version: 1
+roots:
+  windows: "${WORKSPACE}"
+  darwin: "${HOME}/workspace"
+  linux: "${HOME}/workspace"
+
+repos:
+  - name: TheForest
+    repo: Zhaoyikaiii/TheForest
+  - name: seed
+    repo: Zhaoyikaiii/seed
+  - name: dot
+    repo: Zhaoyikaiii/dot
+    optional: true

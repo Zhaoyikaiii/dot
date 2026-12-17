@@ -1,0 +1,43 @@
+version: 1
+base_template: "rules/AGENTS.base.md"
+rules_dir: "rules"
+skills_dir: "skills"
+
+profiles:
+  global:
+    rules: ["agent-behavior.md", "code-design-scope.md"]
+  go:
+    rules: ["code-design-scope.md", "go-backend.md", "testing.md"]
+  frontend:
+    rules: ["frontend-ui.md", "testing.md"]
+  testing:
+    rules: ["testing.md"]
+  desktop:
+    rules: ["code-design-scope.md", "go-backend.md", "frontend-ui.md", "testing.md"]
+
+global_targets:
+  - name: agents-shared
+    skills_dir: { default: "${HOME}/.agents/skills" }
+    rules_dir: { default: "${HOME}/.agents/rules" }
+  - name: codex
+    profile: global
+    only_if_dir: { default: "${HOME}/.codex" }
+    agents_file: { default: "${HOME}/.codex/AGENTS.md" }
+    skills_dir: { default: "${HOME}/.codex/skills" }
+  - name: claude
+    profile: global
+    only_if_dir: { default: "${HOME}/.claude" }
+    agents_file: { default: "${HOME}/.claude/CLAUDE.md" }
+  - name: agy
+    profile: global
+    only_if_dir: { default: "${HOME}/.gemini/config" }
+    agents_file: { default: "${HOME}/.gemini/config/AGENTS.md" }
+    rules_dir: { default: "${HOME}/.gemini/config/rules" }
+  - name: zed
+    profile: global
+    only_if_dir:
+      windows: "${APPDATA}/Zed"
+      unix: "${XDG_CONFIG_HOME}/zed"
+    agents_file:
+      windows: "${APPDATA}/Zed/AGENTS.md"
+      unix: "${XDG_CONFIG_HOME}/zed/AGENTS.md"

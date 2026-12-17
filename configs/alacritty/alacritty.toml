@@ -1,0 +1,216 @@
+# Alacritty Configuration File
+# Font: JetBrains Mono Nerd Font
+# Theme: Tokyo Night
+# Format: TOML
+
+[window]
+# Window padding (change requires restart)
+padding = { x = 10, y = 10 }
+
+# Window dimensions
+dimensions = { columns = 120, lines = 30 }
+
+# Window title
+title = "Alacritty"
+
+# Window class (linux/BSD only)
+class = { instance = "Alacritty", general = "Alacritty" }
+
+# Background opacity
+opacity = 1.0
+
+# Window decorations
+decorations = "Full"
+
+# Startup mode
+startup_mode = "Windowed"
+
+[scrolling]
+# Maximum number of lines in the scrollback buffer
+history = 10000
+
+# Number of lines scrolled for every input scroll increment
+multiplier = 3
+
+[font]
+# Point size
+size = 12.0
+
+# Use built-in font for box drawing characters
+builtin_box_drawing = true
+
+# Normal (roman) font face
+normal = { family = "JetBrainsMono NF", style = "Regular" }
+
+# Bold font face
+bold = { family = "JetBrainsMono NF", style = "Bold" }
+
+# Italic font face
+italic = { family = "JetBrainsMono NF", style = "Italic" }
+
+# Bold italic font face
+bold_italic = { family = "JetBrainsMono NF", style = "Bold Italic" }
+
+# Offset is the extra space around each character
+offset = { x = 0, y = 0 }
+
+# Glyph offset determines the locations of the glyphs within their cells
+glyph_offset = { x = 0, y = 0 }
+
+# Colors (Tokyo Night theme)
+[colors]
+# Transparent background color
+[colors.primary]
+background = "#1a1b26"
+foreground = "#c0caf5"
+
+# Normal colors
+[colors.normal]
+black   = "#15161e"
+red     = "#f7768e"
+green   = "#9ece6a"
+yellow  = "#e0af68"
+blue    = "#7aa2f7"
+magenta = "#bb9af7"
+cyan    = "#7dcfff"
+white   = "#a9b1d6"
+
+# Bright colors
+[colors.bright]
+black   = "#414868"
+red     = "#f7768e"
+green   = "#9ece6a"
+yellow  = "#e0af68"
+blue    = "#7aa2f7"
+magenta = "#bb9af7"
+cyan    = "#7dcfff"
+white   = "#c0caf5"
+
+# Bell
+[bell]
+# Visual bell animation effect
+animation = "EaseOutExpo"
+# Duration of the visual bell flash in milliseconds
+duration = 0
+# Visual bell animation color
+color = "#ffffff"
+# Bell command
+# command = None
+
+# Selection
+[selection]
+# This string contains all characters that are used as separators for
+# "semantic words" in Alacritty.
+semantic_escape_chars = ",│`|:\"' ()[]{}<>\\t"
+
+# When set to `true`, selected text will be copied to the primary clipboard.
+save_to_clipboard = true
+
+# Cursor
+[cursor]
+# Cursor style
+style = { shape = "Block", blinking = "On" }
+
+# Vi mode cursor style
+# vi_mode_style = "None"
+
+# Cursor blinking interval in milliseconds
+blink_interval = 750
+
+# Time after which cursor stops blinking (in seconds)
+blink_timeout = 5
+
+# If this is `true`, the cursor will be rendered as a hollow box when the
+# window is not focused.
+unfocused_hollow = true
+
+# Thickness of the cursor relative to the cell width
+thickness = 0.15
+
+# Mouse bindings
+[[mouse.bindings]]
+mouse = "Right"
+action = "ExpandSelection"
+
+[mouse]
+# Click settings
+hide_when_typing = false
+
+# Hints
+[hints]
+alphabet = "jfkdls;ahgurieowpq"
+
+[[hints.enabled]]
+regex = "(ip:|https?:|http:|file:|git:|ssh:|ftp:)[^\\u0000-\\u001F\\u007F-\\u009F<>\"\\s{-}\\\\^`]+"
+command = "open"
+post_processing = true
+mouse = { enabled = true, mods = "None" }
+
+# Key bindings
+[[keyboard.bindings]]
+key = "V"
+mods = "Control|Shift"
+action = "Paste"
+
+[[keyboard.bindings]]
+key = "C"
+mods = "Control|Shift"
+action = "Copy"
+
+[[keyboard.bindings]]
+key = "N"
+mods = "Control|Shift"
+action = "SpawnNewInstance"
+
+[[keyboard.bindings]]
+key = "Plus"
+mods = "Control"
+action = "IncreaseFontSize"
+
+[[keyboard.bindings]]
+key = "Minus"
+mods = "Control"
+action = "DecreaseFontSize"
+
+[[keyboard.bindings]]
+key = "Key0"
+mods = "Control"
+action = "ResetFontSize"
+
+[[keyboard.bindings]]
+key = "Equals"
+mods = "Control"
+action = "IncreaseFontSize"
+
+[[keyboard.bindings]]
+key = "L"
+mods = "Control"
+action = "ClearLogNotice"
+
+[[keyboard.bindings]]
+key = "L"
+mods = "Control"
+chars = "\f"
+
+# Debug
+[debug]
+# Display the time it takes to redraw each frame
+render_timer = false
+
+# Keep the log file after quitting Alacritty
+persistent_logging = false
+
+# Log level
+log_level = "Warn"
+
+# Renderer override
+# renderer = None
+
+# Print all received window events
+print_events = false
+
+# Highlight window damage information
+highlight_damage = false
+
+# Use EGL as display API if the current platform allows it
+prefer_egl = false
