@@ -166,11 +166,72 @@
         git clone "https://github.com/$SlugOrUrl.git" $Dest
     }
 
+    function Get-GitHubSlug {
+        param([string]$Raw)
+        if ($Raw -match '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { return $Raw }
+        if ($Raw -match 'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?$') { return $Matches[1] }
+        return ''
+    }
+
+    function Install-ReleaseBinary {
+        param([string]$Slug, [string]$InstallDir)
+        if (-not $Slug -or $env:DOT_BUILD_FROM_SOURCE -eq '1') { return $false }
+
+        $arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()) {
+            'arm64' { 'arm64' }
+            default { 'amd64' }
+        }
+        $headers = @{ 'User-Agent' = 'dots-bootstrap' }
+        $apiUrl = if ($env:DOT_VERSION) {
+            "https://api.github.com/repos/$Slug/releases/tags/$($env:DOT_VERSION)"
+        } else {
+            "https://api.github.com/repos/$Slug/releases/latest"
+        }
+
+        try {
+            $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 15
+            $tag = $release.tag_name
+            if (-not $tag) { return $false }
+            $assetName = "dots-$tag-windows-$arch.zip"
+            $asset = $release.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
+            if (-not $asset) { return $false }
+            $sumsAsset = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS' } | Select-Object -First 1
+
+            $tmp = Join-Path $env:TEMP ('dots-release-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+            try {
+                $zipPath = Join-Path $tmp $assetName
+                Write-Host "Downloading prebuilt $assetName..."
+                Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $zipPath -Headers $headers -TimeoutSec 60
+                if ($sumsAsset) {
+                    $sumsText = (Invoke-WebRequest -UseBasicParsing -Uri $sumsAsset.browser_download_url -Headers $headers -TimeoutSec 15).Content
+                    $expected = ($sumsText -split "`r?`n" | Where-Object { $_ -match "\s+\*?$([regex]::Escape($assetName))$" } | Select-Object -First 1)
+                    if ($expected) {
+                        $wantHash = ($expected.Trim() -split '\s+')[0].ToLowerInvariant()
+                        $gotHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+                        if ($gotHash -ne $wantHash) {
+                            throw "SHA256 mismatch for $assetName (expected $wantHash, got $gotHash)"
+                        }
+                    }
+                }
+                Expand-Archive -LiteralPath $zipPath -DestinationPath $tmp -Force
+                $binPath = Join-Path $tmp 'dots.exe'
+                if (-not (Test-Path -LiteralPath $binPath)) { return $false }
+                Copy-Item -LiteralPath $binPath -Destination (Join-Path $InstallDir 'dots.exe') -Force
+                Write-Host "Installed prebuilt dots $tag ($arch) to $InstallDir\dots.exe"
+                return $true
+            } finally {
+                Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
+            }
+        } catch {
+            Write-Warning "Prebuilt release download unavailable ($($_.Exception.Message)); falling back to building from source."
+            return $false
+        }
+    }
+
     Sync-ProcessPath
     Ensure-BootstrapProxy
     Ensure-Prereq -Command 'git' -WingetId 'Git.Git'
-    Ensure-Prereq -Command 'just' -WingetId 'Casey.Just'
-    Ensure-Prereq -Command 'go' -WingetId 'GoLang.Go'
 
     $Repo = if ($env:DOT_REPO) { $env:DOT_REPO } else { 'Zhaoyikaiii/dot' }
     $DotDir = if ($env:DOT_DIR) {
@@ -203,11 +264,17 @@
     $PreviousGoProxy = $env:GOPROXY
     Push-Location -LiteralPath $DotDir
     try {
-        $env:CGO_ENABLED = '0'
-        if (-not $env:GOPROXY) { $env:GOPROXY = 'https://proxy.golang.org,https://goproxy.cn,direct' }
-        go build -o "$InstallDir\dots.exe" ./cmd/dots
-        if ($LASTEXITCODE -ne 0) { throw 'Failed to build dots.exe.' }
-        $env:CGO_ENABLED = $PreviousCGO
+        $slug = Get-GitHubSlug -Raw $Repo
+        $installedFromRelease = Install-ReleaseBinary -Slug $slug -InstallDir $InstallDir
+        if (-not $installedFromRelease) {
+            Ensure-Prereq -Command 'go' -WingetId 'GoLang.Go'
+            $env:CGO_ENABLED = '0'
+            if (-not $env:GOPROXY) { $env:GOPROXY = 'https://proxy.golang.org,https://goproxy.cn,direct' }
+            go build -o "$InstallDir\dots.exe" ./cmd/dots
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to build dots.exe.' }
+            $env:CGO_ENABLED = $PreviousCGO
+            Write-Host "Built and installed $InstallDir\dots.exe"
+        }
 
         foreach ($scope in 'User', 'Process') {
             $path = [Environment]::GetEnvironmentVariable('Path', $scope)
@@ -219,7 +286,6 @@
                 [Environment]::SetEnvironmentVariable('Path', $updated, $scope)
             }
         }
-        Write-Host "Installed $InstallDir\dots.exe"
 
         if ($env:DOT_SKIP_BOOTSTRAP -ne '1') {
             # The CLI expects a local path in DOT_REPO, not the installer slug.

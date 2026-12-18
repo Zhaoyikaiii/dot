@@ -8,12 +8,12 @@
 
 在全新的 Windows / macOS / Linux 机器上只需执行一条命令，引导脚本会自动完成：
 
-1. 自动探测本机、手机热点网关或局域网代理（若无法直连 GitHub），并补齐缺失的 `git`、`just`、`go`（Windows 用 WinGet，macOS 用 Homebrew，Linux 用 `apt`/`pacman`/`dnf` + `just` 官方脚本）。
+1. 自动探测本机、手机热点网关或局域网代理（若无法直连 GitHub），仅在缺少 `git` 时自动补装 `git`。
 2. 提示确认独立的 `dots.rules`（默认 `git@github.com:Zhaoyikaiii/dots.rules.git`）与私有 `dots.values`（默认 `git@github.com:Zhaoyikaiii/dots.values.git`）仓库地址——直接按回车采用默认值，输入 `skip` 可跳过（非交互环境可设 `DOT_RULES_REPO` / `DOT_VALUES_REPO`）。
 3. 自动检测 GitHub SSH 认证（`ssh -T git@github.com`）；如果新机器还没有密钥，会自动生成 `~/.ssh/id_ed25519`、复制公钥到剪贴板，并在终端等你粘到 `https://github.com/settings/ssh/new` 后按回车继续。
-4. 克隆 `dot`、编译安装 `dots`，分两步执行 `dots bootstrap`：
+4. 克隆 `dot`，直接从 GitHub Releases 下载并校验 SHA256 预编译好的 `dots` 可执行文件（无需提前装 Go/Just，下载失败或设置 `DOT_BUILD_FROM_SOURCE=1` 时自动回退源码编译），然后分两步执行 `dots bootstrap`：
    - **第一步（代理交接）**：若尚未安装 Clash Verge Rev，会最先安装 `clash-verge-rev` 并从 `dots.values` 写入订阅，然后暂停提示你**断开手机热点、切回电脑正常 Wi-Fi 并开启 Clash Verge Rev**（无人值守可加 `--no-proxy-pause`）。
-   - **第二步（全速安装）**：按回车后自动清理临时手机代理、切换到本机 Clash 代理 / TUN，全速完成剩余全部软件、工作区、dotfiles 与规则同步。
+   - **第二步（全速安装）**：按回车后自动清理临时手机代理、切换到本机 Clash 代理 / TUN，全速完成剩余全部软件（含 `go` 与 `just`）、工作区、dotfiles 与规则同步。
 
 **Windows · PowerShell**
 

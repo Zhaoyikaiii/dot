@@ -8,12 +8,12 @@
 
 Run one command on a fresh Windows, macOS, or Linux machine. The bootstrap script automatically:
 
-1. Auto-detects a local, phone-hotspot gateway, or LAN HTTP proxy if GitHub is not directly reachable, and installs missing `git`, `just`, and `go` prerequisites via WinGet (Windows), Homebrew (macOS), or `apt`/`pacman`/`dnf` (Linux).
+1. Auto-detects a local, phone-hotspot gateway, or LAN HTTP proxy if GitHub is not directly reachable, and installs `git` if missing.
 2. Prompts for your standalone `dots.rules` (default `git@github.com:Zhaoyikaiii/dots.rules.git`) and private `dots.values` (default `git@github.com:Zhaoyikaiii/dots.values.git`) Git URLs — press Enter to accept defaults, or type `skip`. Set `DOT_RULES_REPO` / `DOT_VALUES_REPO` to override non-interactively.
 3. Verifies GitHub SSH authentication (`ssh -T git@github.com`). On a new machine without a key, it generates `~/.ssh/id_ed25519`, copies the public key to your clipboard, and waits while you paste it at `https://github.com/settings/ssh/new`.
-4. Clones `dot`, compiles and installs `dots`, and runs `dots bootstrap` in two phases:
+4. Clones `dot`, downloads the SHA256-verified prebuilt `dots` binary from GitHub Releases (no Go toolchain needed to start; falls back to source build if `DOT_BUILD_FROM_SOURCE=1`), and runs `dots bootstrap` in two phases:
    - **Phase 1 (Proxy Handover)**: When Clash Verge Rev is not installed yet, installs `clash-verge-rev` first, provisions Clash subscriptions from `dots.values`, and pauses so you can disconnect from your phone hotspot, switch to normal PC Wi-Fi, and turn on Clash Verge Rev (use `--no-proxy-pause` for unattended runs).
-   - **Phase 2 (Full Setup)**: Clears any temporary phone proxy, switches to local Clash proxy / TUN, and installs all remaining apps, workspace repos, dotfiles, and rules.
+   - **Phase 2 (Full Setup)**: Clears any temporary phone proxy, switches to local Clash proxy / TUN, and installs all remaining apps (including `go` and `just`), workspace repos, dotfiles, and rules.
 
 **Windows · PowerShell**
 

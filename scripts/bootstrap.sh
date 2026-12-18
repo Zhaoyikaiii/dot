@@ -79,23 +79,6 @@ install_pkg() {
     exit 1
 }
 
-ensure_just() {
-    if command -v just >/dev/null 2>&1; then
-        return 0
-    fi
-    if [ "$(uname -s)" = "Darwin" ] && command -v brew >/dev/null 2>&1; then
-        brew install just
-        return 0
-    fi
-    if command -v curl >/dev/null 2>&1 && command -v bash >/dev/null 2>&1; then
-        mkdir -p "$HOME/.local/bin"
-        curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin"
-        add_path_if_exists "$HOME/.local/bin"
-        return 0
-    fi
-    install_pkg just just just just just
-}
-
 test_github_ssh() {
     command -v ssh >/dev/null 2>&1 || return 1
     out=$(ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 git@github.com 2>&1 || true)
@@ -204,6 +187,94 @@ clone_dot_repo() {
     git clone "https://github.com/${slug}.git" "$dest"
 }
 
+github_slug() {
+    case "$1" in
+        git@github.com:*)
+            s=${1#git@github.com:}
+            printf '%s' "${s%.git}"
+            ;;
+        https://github.com/*|http://github.com/*)
+            s=${1#*github.com/}
+            printf '%s' "${s%.git}"
+            ;;
+        */*)
+            case "$1" in
+                *:*|*' '*) printf '' ;;
+                *) printf '%s' "${1%.git}" ;;
+            esac
+            ;;
+        *) printf '' ;;
+    esac
+}
+
+sha256_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{print $1}'
+    fi
+}
+
+install_release_binary() {
+    slug=$1
+    bin_dir=$2
+    [ -n "$slug" ] || return 1
+    [ "${DOT_BUILD_FROM_SOURCE:-}" != 1 ] || return 1
+    command -v curl >/dev/null 2>&1 || return 1
+    command -v tar >/dev/null 2>&1 || return 1
+
+    case "$(uname -s)" in
+        Darwin) os=darwin ;;
+        Linux) os=linux ;;
+        *) return 1 ;;
+    esac
+    case "$(uname -m)" in
+        x86_64|amd64) arch=amd64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        *) return 1 ;;
+    esac
+
+    if [ -n "${DOT_VERSION:-}" ]; then
+        tag=$DOT_VERSION
+    else
+        tag=$(curl -fsSL --max-time 15 "https://api.github.com/repos/${slug}/releases/latest" 2>/dev/null |
+            sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)
+    fi
+    [ -n "$tag" ] || return 1
+
+    asset="dots-${tag}-${os}-${arch}.tar.gz"
+    base="https://github.com/${slug}/releases/download/${tag}"
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+
+    printf 'Downloading prebuilt %s...\n' "$asset"
+    if ! curl -fsSL --max-time 60 "${base}/${asset}" -o "${tmp}/${asset}"; then
+        rm -rf "$tmp"
+        trap - EXIT
+        return 1
+    fi
+    if curl -fsSL --max-time 15 "${base}/SHA256SUMS" -o "${tmp}/SHA256SUMS" 2>/dev/null; then
+        want=$(awk -v f="$asset" '$2 == f || $2 == ("*" f) {print $1; exit}' "${tmp}/SHA256SUMS")
+        got=$(sha256_file "${tmp}/${asset}")
+        if [ -n "$want" ] && [ -n "$got" ] && [ "$want" != "$got" ]; then
+            printf 'SHA256 mismatch for %s (expected %s, got %s)\n' "$asset" "$want" "$got" >&2
+            rm -rf "$tmp"
+            trap - EXIT
+            return 1
+        fi
+    fi
+    if ! tar -xzf "${tmp}/${asset}" -C "$tmp" dots; then
+        rm -rf "$tmp"
+        trap - EXIT
+        return 1
+    fi
+    install -m 755 "${tmp}/dots" "${bin_dir}/dots"
+    rm -rf "$tmp"
+    trap - EXIT
+    printf 'Installed prebuilt dots %s (%s/%s) to %s/dots\n' "$tag" "$os" "$arch" "$bin_dir"
+    return 0
+}
+
 main() {
     add_path_if_exists "/opt/homebrew/bin"
     add_path_if_exists "/usr/local/go/bin"
@@ -214,8 +285,6 @@ main() {
 
     ensure_bootstrap_proxy
     install_pkg git git git git git
-    ensure_just
-    install_pkg go go golang-go go golang
 
     DOT_REPO=${DOT_REPO:-Zhaoyikaiii/dot}
     DOT_DIR=${DOT_DIR:-"$HOME/workspace/dot"}
@@ -238,8 +307,15 @@ main() {
     mkdir -p "$DOT_BIN_DIR"
     DOT_BIN_DIR=$(CDPATH='' cd "$DOT_BIN_DIR" && pwd)
     CDPATH='' cd "$DOT_DIR"
-    CGO_ENABLED=0 GOPROXY="${GOPROXY:-https://proxy.golang.org,https://goproxy.cn,direct}" go build -o "${DOT_BIN_DIR}/dots" ./cmd/dots
-    printf 'Installed %s/dots\n' "$DOT_BIN_DIR"
+
+    slug=$(github_slug "$DOT_REPO")
+    if ! install_release_binary "$slug" "$DOT_BIN_DIR"; then
+        printf 'Falling back to building dots from source...\n'
+        install_pkg go go golang-go go golang
+        CGO_ENABLED=0 GOPROXY="${GOPROXY:-https://proxy.golang.org,https://goproxy.cn,direct}" go build -o "${DOT_BIN_DIR}/dots" ./cmd/dots
+        printf 'Built and installed %s/dots\n' "$DOT_BIN_DIR"
+    fi
+
     case ":${PATH}:" in
         *":$DOT_BIN_DIR:"*) ;;
         *) printf 'Add %s to PATH in your shell profile to run dots anywhere.\n' "$DOT_BIN_DIR" >&2 ;;
